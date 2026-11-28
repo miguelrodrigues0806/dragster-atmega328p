@@ -14,15 +14,19 @@
 uint16_t RPM_left = 0;
 uint16_t RPM_right= 0;
 uint16_t sonar_distance = 0;
+uint16_t ADC_Left = 0;
+uint16_t ADC_Center = 0;
+uint16_t ADC_Right = 0;
 
 int main(void)
 {
-	char msg[32];
+	char msg[100];
 	
     timer2_inic();
 	usart_inic();
 	encoders_init();
 	sonar_init();
+	sensores_init();
 
 
 
@@ -44,10 +48,14 @@ int main(void)
 		
 		if(timer2_100ms()){
 			sonar_trigger();
-			
 			sonar_distance = sonar_distance_cm();
-			//snprintf(msg, sizeof(msg), "SONAR: %u | Right: %u | Left: %u\r\n", sonar_distance, RPM_right, RPM_left);
-			snprintf(msg,sizeof(msg),"SONAR Distance: %u\r\n",sonar_distance);
+			
+			ADC_Left = leitura_sensor(ADC_CNY_LEFT);
+			ADC_Center = leitura_sensor(ADC_CNY_CENTER);
+			ADC_Right = leitura_sensor(ADC_CNY_RIGHT);
+			
+			snprintf(msg, sizeof(msg), "SONAR: %u | Encoders (Right: %u | Left: %u) | Sensores (Left: %u |Center: %u | Right: %u)\r\n", sonar_distance, RPM_right, RPM_left,ADC_Left,ADC_Center,ADC_Right);
+			//snprintf(msg,sizeof(msg),"SONAR Distance: %u\r\n",sonar_distance);
 			usart_print(msg);
 			
 		}
