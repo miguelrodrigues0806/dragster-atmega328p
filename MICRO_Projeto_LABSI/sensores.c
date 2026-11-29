@@ -1,7 +1,7 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
 #include "pinout.h"
-#include "CNY70.h"
+#include "sensores.h"
 
 void ADC_Init(void)
 {
@@ -18,11 +18,11 @@ void ADC_Init(void)
 
 uint16_t Read_ADC(uint8_t canal)
 {
-    ADMUX = (ADMUX & 0xF0) | (canal & 0x0F); //
+    ADMUX = (ADMUX & 0xF0) | (canal & 0x0F); //Seleção do canal do ADC
 
-    ADCSRA |= (1 << ADSC);
+    ADCSRA |= (1 << ADSC); //Início da conversão
 
-    while (ADCSRA & (1 << ADSC));
+    while (ADCSRA & (1 << ADSC)); //Espera até que a conversão acabe (ADSC = 0)
 
-    return ADC;
+    return ADC; //Retorna o valor HIGH e LOW do ADC -> ADCH & ADCL (0 - 1023)
 }
