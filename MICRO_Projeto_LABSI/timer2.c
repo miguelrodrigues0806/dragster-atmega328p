@@ -38,6 +38,14 @@ uint8_t timer2_1s(void){
 	}
 }
 
+uint8_t timer2_10ms(void){
+	if(flag_10ms == 1){
+		flag_10ms = 0;
+		return 1;
+	}
+	return 0;
+}
+
 uint8_t timer2_20ms(void){
 	if(flag_20ms == 1){
 		flag_20ms = 0;

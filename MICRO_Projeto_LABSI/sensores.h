@@ -1,10 +1,25 @@
-#ifndef CNY70_H_
-#define CNY70_H_
+
+#ifndef SENSORES_H_
+#define SENSORES_H_
 
 #include <stdint.h>
 
-uint16_t Read_ADC(uint8_t canal)
+// Estados da linha
+#define LINHA_OK         0
+#define LINHA_PERDIDA    1
+#define PADRAO_INVALIDO  2
+#define INTERSEC         3
 
+// Funções ADC
+void ADC_Init(void);
+uint16_t Read_ADC(uint8_t canal);
 
+// Funções dos sensores
+void Sensores_Read(void);
+void Calcular_Erro_Linha(void);
 
-#endif /* CNY70_H_ */
+// Variáveis partilhadas
+extern int8_t erro_linha;
+extern uint8_t estado_linha;
+
+#endif
