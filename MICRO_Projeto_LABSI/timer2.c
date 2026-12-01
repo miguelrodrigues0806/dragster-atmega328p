@@ -32,10 +32,7 @@ uint8_t timer2_1s(void){
 		flag_1s = 0;
 		return 1;
 	}
-	
-	else{
 		return 0;
-	}
 }
 
 uint8_t timer2_10ms(void){

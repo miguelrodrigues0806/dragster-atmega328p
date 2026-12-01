@@ -21,5 +21,9 @@ void Calcular_Erro_Linha(void);
 // Variáveis partilhadas
 extern int8_t erro_linha;
 extern uint8_t estado_linha;
+extern uint16_t adc_esq;
+extern uint16_t adc_cent;
+extern uint16_t adc_dir;
+
 
 #endif

@@ -11,23 +11,23 @@
 #define PID_TS_MS          10L //0,01 s
 
 // Ganhos do PID multiplicados pelo fator 1000
-#define KP                 10000L //10
+#define KP                 10000L   // 10
 #define KI                 0L
 #define KD                 0L
 
-// Limites em milésimos de RPM
-#define CORRECAO_MAX       40000L //40 RPM
-#define RPM_MIN            0L
-#define RPM_MAX            200000L//200 RPM
+// Limites em milésimos de PWM
+#define CORRECAO_MAX       40000L   // 40/255
+#define PWM_MIN            0L
+#define PWM_MAX            255000L  // 255/255
 
 // Limite do termo integral: 2,0
 #define INTEGRAL_MAX       2000L
 
-// Referências de velocidade em milésimos de RPM
-int32_t rpm_base = 150000L; //150 RPM
-int32_t rpm_ref_esq = 150000L;
-int32_t rpm_ref_dir = 150000L;
-int32_t correcao_direcao = 0L;
+// Referências de velocidade em milésimos de PWM
+int32_t pwm_base = 150000L;     // 150/255 -> aprox. 60% do duty-cycle
+int32_t pwm_ref_esq = 150000L;
+int32_t pwm_ref_dir = 150000L;
+int32_t correcao_pwm = 0L;
 
 // Variáveis internas do PID
 static int32_t erro_anterior = 0L;
@@ -53,10 +53,10 @@ void PID_Direcao_Init(void)
     erro_anterior = 0L;
     integral = 0L;
 
-    correcao_direcao = 0L;
+    correcao_pwm = 0L;
 
-    rpm_ref_esq = rpm_base;
-    rpm_ref_dir = rpm_base;
+    pwm_ref_esq = pwm_base;
+    pwm_ref_dir = pwm_base;
 }
 
 
@@ -79,10 +79,10 @@ void PID_Direcao_Update(void)
         integral = 0L;
         erro_anterior = 0L;
 
-        correcao_direcao = 0L;
+        correcao_pwm = 0L;
 
-        rpm_ref_esq = 0L;
-        rpm_ref_dir = 0L;
+        pwm_ref_esq = 0L;
+        pwm_ref_dir = 0L;
 
         return;
     }
@@ -93,10 +93,10 @@ void PID_Direcao_Update(void)
         integral = 0L;
         erro_anterior = 0L;
 
-        correcao_direcao = 0L;
+        correcao_pwm = 0L;
 
-        rpm_ref_esq = rpm_base;
-        rpm_ref_dir = rpm_base;
+        pwm_ref_esq = pwm_base;
+        pwm_ref_dir = pwm_base;
 
         return;
     }
@@ -140,16 +140,16 @@ void PID_Direcao_Update(void)
         CORRECAO_MAX
     );
 
-    correcao_direcao = (int32_t)correcao;
+    correcao_pwm = (int32_t)correcao;
 
     // Atualizar referências dos motores
     // Correção positiva: virar à direita
-    rpm_ref_esq = rpm_base + correcao_direcao;
-    rpm_ref_dir = rpm_base - correcao_direcao;
+    pwm_ref_esq = pwm_base + correcao_pwm;
+    pwm_ref_dir = pwm_base - correcao_pwm;
 
     // Limitar referências de velocidade
-    rpm_ref_esq = Limitar(rpm_ref_esq, RPM_MIN, RPM_MAX);
-    rpm_ref_dir = Limitar(rpm_ref_dir, RPM_MIN, RPM_MAX);
+    pwm_ref_esq = Limitar(pwm_ref_esq, PWM_MIN, PWM_MAX);
+    pwm_ref_dir = Limitar(pwm_ref_dir, PWM_MIN, PWM_MAX);
 
     // Guardar erro para a próxima execução
     erro_anterior = erro;
