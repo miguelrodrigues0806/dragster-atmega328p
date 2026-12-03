@@ -18,7 +18,7 @@ uint16_t sonar_distance = 0;
 
 int main(void)
 {
-	//char msg[100];
+	char msg[100];
 	
     timer2_inic();
 	usart_inic();
@@ -29,7 +29,7 @@ int main(void)
 	PID_Direcao_Init();
 
 	//Configurar motores para avançar
-	motores_set_entradas(1, 0, 1, 0);
+	motores_set_entradas(0, 1, 0, 1);
 	sei();
 	
     while (1) 
@@ -62,17 +62,16 @@ int main(void)
 			
 		}
 		
-		/*
+		
 		if(timer2_100ms()){
-			sonar_trigger();
-			sonar_distance = sonar_distance_cm();
-			
-			snprintf(msg, sizeof(msg), "SONAR: %u | Encoders (Right: %u | Left: %u) | Sensores (Left: %u |Center: %u | Right: %u)\r\n", sonar_distance, RPM_right, RPM_left, adc_esq, adc_cent, adc_dir);
+			//sonar_trigger();
+			//sonar_distance = sonar_distance_cm();
+			//snprintf(msg, sizeof(msg), "SONAR: %u | Encoders (Right: %u | Left: %u) | Sensores (Left: %u |Center: %u | Right: %u)\r\n", sonar_distance, RPM_right, RPM_left, adc_esq, adc_cent, adc_dir);
 			//snprintf(msg,sizeof(msg),"SONAR Distance: %u\r\n",sonar_distance);
+			snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
 			usart_print(msg);
 			
 		}
-		*/
     }
 }
 
