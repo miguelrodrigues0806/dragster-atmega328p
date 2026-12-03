@@ -11,14 +11,15 @@ void PID_Direcao_Init(void);
 void PID_Direcao_Update(void);
 
 //Todos os valores de RPM estão em milésimos de RPM
-    // Referências de velocidade dos motores
-    extern int32_t pwm_ref_esq;
-    extern int32_t pwm_ref_dir;
+// Referências de velocidade dos motores
+extern int32_t pwm_ref_esq;
+extern int32_t pwm_ref_dir;
 
-    // Velocidade base do AGV
-    extern int32_t pwm_base;
+// Velocidade base do AGV
+extern int32_t pwm_base_esq;
+extern int32_t pwm_base_dir;
 
-    // Saída do PID
-    extern int32_t correcao_pwm;
+// Saída do PID
+extern int32_t correcao_pwm;
 
 #endif
