@@ -23,28 +23,28 @@ void motores_init(void) {
 }
 
 void motores_set_entradas(uint8_t in1,
-                          uint8_t in2,
-                          uint8_t in3,
-                          uint8_t in4)
+uint8_t in2,
+uint8_t in3,
+uint8_t in4)
 {
-    uint8_t estado = 0;
+	uint8_t estado = 0;
 
-    if (in1) 
-		estado |= (1 << PIN_MOT_IN1);
-    if (in2)
-		estado |= (1 << PIN_MOT_IN2);
-    if (in3) 
-		estado |= (1 << PIN_MOT_IN3);
-    if (in4) 
-		estado |= (1 << PIN_MOT_IN4);
+	if (in1)
+	estado |= (1 << PIN_MOT_IN1);
+	if (in2)
+	estado |= (1 << PIN_MOT_IN2);
+	if (in3)
+	estado |= (1 << PIN_MOT_IN3);
+	if (in4)
+	estado |= (1 << PIN_MOT_IN4);
 
-    // Atualizar apenas os pinos associados aos motores
-    PORTB = (PORTB & ~MOTORES_IN_MASK) | estado;
+	// Atualizar apenas os pinos associados aos motores
+	PORTB = (PORTB & ~MOTORES_IN_MASK) | estado;
 }
 
 
 void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
 {
-    OCR0A = pwm_esq;
-    OCR0B = pwm_dir;
+	OCR0A = pwm_esq;
+	OCR0B = pwm_dir;
 }
