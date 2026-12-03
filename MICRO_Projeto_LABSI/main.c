@@ -18,7 +18,7 @@ uint16_t sonar_distance = 0;
 
 int main(void)
 {
-	char msg[100];
+	//char msg[100];
 	
     timer2_inic();
 	usart_inic();
@@ -29,8 +29,7 @@ int main(void)
 	PID_Direcao_Init();
 
 	//Configurar motores para avançar
-	motores_set_in(1, 0, 1, 0);
-
+	motores_set_entradas(1, 0, 1, 0);
 	sei();
 	
     while (1) 
@@ -63,6 +62,7 @@ int main(void)
 			
 		}
 		
+		/*
 		if(timer2_100ms()){
 			sonar_trigger();
 			sonar_distance = sonar_distance_cm();
@@ -72,6 +72,7 @@ int main(void)
 			usart_print(msg);
 			
 		}
+		*/
     }
 }
 
