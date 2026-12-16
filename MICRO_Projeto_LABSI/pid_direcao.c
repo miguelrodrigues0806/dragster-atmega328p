@@ -7,6 +7,13 @@
 // Fator de escala da aritmética de ponto fixo
 #define ESCALA             1000L
 
+#define AMOSTRAS_CURVA    2
+
+#define PRETO 1
+
+#define PWM_CURVA          55000L
+
+
 // Período de amostragem: 10 ms
 #define PID_TS_MS          10L //0,01 s
 
@@ -23,17 +30,38 @@
 // Limite do termo integral: 2,0
 #define INTEGRAL_MAX       2000L
 
+// Número de amostras para confirmar que a linha
+// foi recuperada
+#define AMOSTRAS_RETORNO  3
+
+// Tempo máximo de execução de uma curva:
+// 200 x 10 ms = 2 segundos
+#define TEMPO_MAX_CURVA   200
+
 // Referências de velocidade em milésimos de PWM
 int32_t pwm_base_esq = 114750L;	// 114,75/255 -> aprox. 45% do duty-cycle
-int32_t pwm_ref_esq = 140250L;	
+int32_t pwm_ref_esq = 140250L;
 int32_t pwm_base_dir = 102000L;	// 102/255 -> aprox. 40% do duty-cycle
-int32_t pwm_ref_dir = 102000L;	
+int32_t pwm_ref_dir = 102000L;
 int32_t correcao_pwm = 0L;
 
 // Variáveis internas do PID
 static int32_t erro_anterior = 0L;
 static int32_t integral = 0L;
 
+// Estado da curva
+static uint8_t curva_ativa = 0;
+
+// Direção da curva:
+// -1 = esquerda
+// +1 = direita
+static int8_t direcao_curva = 0;
+
+// Contadores
+static uint8_t contador_extremo = 0;
+static uint8_t contador_retorno = 0;
+
+static uint16_t tempo_curva = 0;
 
 // Limita um valor entre um mínimo e um máximo
 static int32_t Limitar(int64_t valor, int32_t minimo, int32_t maximo)
@@ -58,6 +86,14 @@ void PID_Direcao_Init(void)
 
 	pwm_ref_esq = pwm_base_esq;
 	pwm_ref_dir = pwm_base_dir;
+
+	curva_ativa = 0;
+	direcao_curva = 0;
+
+	contador_extremo = 0;
+	contador_retorno = 0;
+
+	tempo_curva = 0;
 }
 
 
@@ -71,6 +107,121 @@ void PID_Direcao_Update(void)
 	int64_t termo_I;
 	int64_t termo_D;
 	int64_t correcao;
+
+	// FUNÇÃO DE TESTE
+	// --------------------------------------------------
+	// DETEÇÃO DE CURVAS APERTADAS
+	// --------------------------------------------------
+
+	if (!curva_ativa)
+	{
+		if (erro_linha == -2 || erro_linha == 2)
+		{
+			if (contador_extremo < AMOSTRAS_CURVA)
+			{
+				contador_extremo++;
+			}
+		}
+		else
+		{
+			contador_extremo = 0;
+		}
+
+		// Confirmar curva apertada
+		if (contador_extremo >= AMOSTRAS_CURVA)
+		{
+			curva_ativa = 1;
+
+			direcao_curva = (erro_linha > 0) ? 1 : -1;
+
+			contador_retorno = 0;
+			tempo_curva = 0;
+
+			integral = 0;
+			erro_anterior = 0;
+		}
+	}
+
+	// --------------------------------------------------
+	// MODO DE EXECUÇÃO DA CURVA
+	// --------------------------------------------------
+
+	if (curva_ativa)
+	{
+		tempo_curva++;
+
+		// Curva para a direita
+		if (direcao_curva > 0)
+		{
+			pwm_ref_esq = PWM_CURVA;
+			pwm_ref_dir = 0;
+		}
+
+		// Curva para a esquerda
+		else
+		{
+			pwm_ref_esq = 0;
+			pwm_ref_dir = PWM_CURVA;
+		}
+
+		correcao_pwm = 0;
+
+		// Verificar se o sensor central voltou
+		// a detetar a linha, fora de uma interseção
+		if ((sensor_cent == PRETO) &&
+		(estado_linha != INTERSEC))
+		{
+			if (contador_retorno < AMOSTRAS_RETORNO)
+			{
+				contador_retorno++;
+			}
+		}
+		else
+		{
+			contador_retorno = 0;
+		}
+
+		// Confirmar recuperação da linha
+		if (contador_retorno >= AMOSTRAS_RETORNO)
+		{
+			curva_ativa = 0;
+
+			contador_extremo = 0;
+			contador_retorno = 0;
+			tempo_curva = 0;
+
+			integral = 0;
+			erro_anterior = erro_linha;
+
+			pwm_ref_esq = pwm_base_esq;
+			pwm_ref_dir = pwm_base_dir;
+
+			return;
+		}
+
+		// Tempo máximo de execução da curva
+		if (tempo_curva >= TEMPO_MAX_CURVA)
+		{
+			curva_ativa = 0;
+
+			pwm_ref_esq = 0;
+			pwm_ref_dir = 0;
+
+			contador_extremo = 0;
+			contador_retorno = 0;
+			tempo_curva = 0;
+
+			integral = 0;
+			erro_anterior = 0;
+
+			return;
+		}
+
+		return;
+	}
+	//FIM TESTE
+
+
 
 	// Verificar se a linha foi perdida ou se existe
 	// um padrão inválido nos sensores
