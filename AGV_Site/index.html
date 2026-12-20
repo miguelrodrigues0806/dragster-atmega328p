@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AGV Seguidor de Linha — LABSI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slatebg: '#090d16',
+                        cardbg: '#0f172a',
+                        cardborder: '#1e293b',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #090d16;
+            color: #e2e8f0;
+            background-image: 
+                radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.07) 0%, transparent 45%),
+                linear-gradient(to right, rgba(30, 41, 59, 0.25) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Estilo customizado para sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #1e293b;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 9999px;
+            background: #06b6d4;
+            border: 2px solid #090d16;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        .range-emerald::-webkit-slider-thumb {
+            background: #10b981;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+        }
+
+        .glow-card {
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glow-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(6, 182, 212, 0.45);
+            box-shadow: 0 10px 30px -10px rgba(6, 182, 212, 0.15);
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(0.85); }
+        }
+        .led-1hz {
+            animation: pulse-dot 1s infinite steps(1, end);
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+
+    <!-- Barra de Navegação Fixa -->
+    <header class="sticky top-0 z-50 backdrop-blur-md bg-[#090d16]/80 border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Botão para abrir a barra lateral -->
+                <button id="sidebar-open-btn" aria-label="Abrir menu lateral"
+                        class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-cyan-400 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"></path>
+                    </svg>
+                </button>
+
+                <a href="#hero" class="flex items-center gap-3 group">
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-500/40 flex items-center justify-center">
+                        <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                            <rect x="9" y="9" width="6" height="6"></rect>
+                            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+                        </svg>
+                    </div>
+                    <span class="font-bold tracking-tight text-slate-100 text-sm sm:text-base">
+                        AGV<span class="text-cyan-400">.LABSI</span>
+                    </span>
+                </a>
+            </div>
+            
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-400">
+                <a href="#hardware" class="hover:text-cyan-400 transition-colors">Hardware</a>
+                <a href="#galeria" class="hover:text-cyan-400 transition-colors">Galeria</a>
+                <a href="encoders.html" class="hover:text-cyan-400 transition-colors">Encoders</a>
+                <a href="motores.html" class="hover:text-cyan-400 transition-colors">Motores</a>
+                <a href="pid.html" class="hover:text-cyan-400 transition-colors">PID Direção</a>
+                <a href="pid_velocidade.html" class="hover:text-emerald-400 transition-colors">PID Velocidade</a>
+            </nav>
+
+            <div class="flex items-center gap-3">
+                <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-mono text-slate-300">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 led-1hz shadow-[0_0_8px_#34d399]"></span>
+                    <span>PB1 · 1 Hz</span>
+                </div>
+                <a href="#simulador" class="px-4 py-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs sm:text-sm font-semibold transition-colors">
+                    Testar Cálculos
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Overlay escuro -->
+    <div id="sidebar-overlay" onclick="toggleSidebar(false)"
+         class="fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+    <!-- Barra Lateral Deslizante -->
+    <aside id="sidebar-drawer"
+           class="fixed top-0 left-0 z-[70] h-full w-72 max-w-[85vw] bg-[#0b1120]/95 backdrop-blur-md border-r border-slate-800 shadow-2xl transform -translate-x-full transition-transform duration-300 ease-out flex flex-col">
+        <!-- Cabeçalho da Sidebar -->
+        <div class="h-16 px-5 border-b border-slate-800/80 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+                <span class="font-mono text-sm font-bold tracking-wider text-white">NAVEGAÇÃO</span>
+            </div>
+            <button onclick="toggleSidebar(false)" aria-label="Fechar menu lateral"
+                    class="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors">
+                ✕
+            </button>
+        </div>
+
+        <!-- Links de Navegação -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-6">
+            <!-- Secções da página atual -->
+            <div>
+                <div class="px-3 mb-2 text-[10px] font-mono uppercase tracking-widest text-slate-500">
+                    Página Principal (index.html)
+                </div>
+                <nav class="space-y-1 text-sm">
+                    <a href="#hero" onclick="toggleSidebar(false)"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span> Início / Visão Geral
+                    </a>
+                    <a href="#hardware" onclick="toggleSidebar(false)"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> Hardware &amp; Pinout
+                    </a>
+                    <a href="#timers" onclick="toggleSidebar(false)"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-emerald-300 hover:bg-emerald-500/10 transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Alocação de Timers
+                    </a>
+                    <a href="#arquitetura" onclick="toggleSidebar(false)"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-sky-300 hover:bg-sky-500/10 transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span> Arquitetura de Software
+                    </a>
+                    <a href="#galeria" onclick="toggleSidebar(false)"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-amber-300 hover:bg-amber-500/10 transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Galeria do Projeto
+                    </a>
+                    <a href="#simulador" onclick="toggleSidebar(false)"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-emerald-300 hover:bg-emerald-500/10 transition-colors">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Simulador Timer 1
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Blocos / Páginas Dedicadas -->
+            <div>
+                <div class="px-3 mb-2 text-[10px] font-mono uppercase tracking-widest text-slate-500">
+                    Blocos Específicos
+                </div>
+                <nav class="space-y-1.5 text-sm">
+                    <a href="encoders.html"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-slate-200 hover:text-cyan-300 transition-colors">
+                        <span>Encoders</span>
+                        <span class="text-[10px] font-mono text-slate-500">encoders.html</span>
+                    </a>
+                    <a href="motores.html"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-sky-500/40 text-slate-200 hover:text-sky-300 transition-colors">
+                        <span>Motores (L298N)</span>
+                        <span class="text-[10px] font-mono text-slate-500">motores.html</span>
+                    </a>
+                    <a href="pid.html"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-slate-200 hover:text-cyan-300 transition-colors">
+                        <span>PID Direção</span>
+                        <span class="text-[10px] font-mono text-slate-500">pid.html</span>
+                    </a>
+                    <a href="pid_velocidade.html"
+                       class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 text-slate-200 hover:text-emerald-300 transition-colors">
+                        <span>PID Velocidade</span>
+                        <span class="text-[10px] font-mono text-slate-500">pid_velocidade.html</span>
+                    </a>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Rodapé da Sidebar -->
+        <div class="p-4 border-t border-slate-800/80 text-[11px] font-mono text-slate-500 flex items-center justify-between">
+            <span>ATmega328P · 12 MHz</span>
+            <span class="text-emerald-400">LABSI</span>
+        </div>
+    </aside>
+
+    <!-- 1. HERO SECTION -->
+    <section id="hero" class="relative pt-16 pb-20 sm:pt-24 sm:pb-28">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-4xl mx-auto text-center">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 text-cyan-400 text-xs font-mono mb-6">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
+                    Projeto de Laboratório de Sistemas (LABSI) · Engenharia
+                </div>
+
+                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
+                    AGV Seguidor de Linha <br class="hidden sm:block">
+                    <span class="bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">
+                        — LABSI
+                    </span>
+                </h1>
+
+                <p class="mt-6 text-base sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                    Robô autónomo guiado por infravermelhos com controlo PID, odometria por encoders óticos, 
+                    deteção de obstáculos ultrassónica e telemetria sem fios. Desenvolvido em 
+                    <span class="text-slate-200 font-medium">C Embarcado</span> sobre 
+                    <span class="text-slate-200 font-medium">ATmega328P (12 MHz)</span> com PCB própria de face simples desenhada em KiCad.
+                </p>
+
+                <!-- Badges de Tecnologia -->
+                <div class="mt-8 flex flex-wrap justify-center gap-2.5">
+                    <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-xs sm:text-sm font-mono text-cyan-300">
+                        ATmega328P · 12 MHz
+                    </span>
+                    <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-xs sm:text-sm font-mono text-slate-200">
+                        C Embarcado (AVR-GCC)
+                    </span>
+                    <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-xs sm:text-sm font-mono text-emerald-300">
+                        KiCad PCB Face Simples
+                    </span>
+                    <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-xs sm:text-sm font-mono text-sky-300">
+                        Controlo PID
+                    </span>
+                    <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-xs sm:text-sm font-mono text-amber-300">
+                        USART HC-12 (433 MHz)
+                    </span>
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="mt-10 flex flex-col sm:flex-row justify-center gap-4">
+                    <a href="#hardware" class="px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-sm hover:opacity-90 transition-opacity shadow-lg shadow-cyan-500/20">
+                        Explorar Hardware &amp; Pinout
+                    </a>
+                    <a href="#simulador" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-sm transition-colors">
+                        Abrir Simulador Timer 1
+                    </a>
+                </div>
+            </div>
+
+            <!-- Métricas Rápidas -->
+            <div class="mt-16 grid grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl mx-auto">
+                <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800/90 text-center">
+                    <div class="text-2xl sm:text-3xl font-mono font-bold text-cyan-400">12 MHz</div>
+                    <div class="text-xs text-slate-400 mt-1">Cristal Externo (F_CPU)</div>
+                </div>
+                <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800/90 text-center">
+                    <div class="text-2xl sm:text-3xl font-mono font-bold text-emerald-400">0,667 µs</div>
+                    <div class="text-xs text-slate-400 mt-1">Resolução do Timer 1 (PS=8)</div>
+                </div>
+                <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800/90 text-center">
+                    <div class="text-2xl sm:text-3xl font-mono font-bold text-sky-400">1500 Hz</div>
+                    <div class="text-xs text-slate-400 mt-1">Base de Tempo Timer 2</div>
+                </div>
+                <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800/90 text-center">
+                    <div class="text-2xl sm:text-3xl font-mono font-bold text-amber-400">40 PPR</div>
+                    <div class="text-xs text-slate-400 mt-1">Resolução por Roda (2x20)</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. ARQUITETURA DE HARDWARE & PINOUT -->
+    <section id="hardware" class="py-20 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
+                <div>
+                    <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">pinout.h · ATmega328P</span>
+                    <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">Arquitetura de Hardware &amp; Pinout</h2>
+                    <p class="text-slate-400 mt-2 max-w-2xl text-sm sm:text-base">
+                        Mapeamento otimizado para evitar conflitos de periféricos internos numa PCB de face simples, 
+                        isolando interrupções externas, canais PWM e leituras analógicas por porto.
+                    </p>
+                </div>
+
+                <!-- Filtros de Porto -->
+                <div class="flex flex-wrap gap-2" id="port-filters">
+                    <button data-port="ALL" class="port-btn active px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-cyan-500 text-slate-950 transition-colors">
+                        Todos (16)
+                    </button>
+                    <button data-port="PORTD" class="port-btn px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-slate-900 text-slate-300 border border-slate-700 hover:border-cyan-500/50 transition-colors">
+                        PORTD
+                    </button>
+                    <button data-port="PORTB" class="port-btn px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-slate-900 text-slate-300 border border-slate-700 hover:border-cyan-500/50 transition-colors">
+                        PORTB
+                    </button>
+                    <button data-port="PORTC" class="port-btn px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-slate-900 text-slate-300 border border-slate-700 hover:border-cyan-500/50 transition-colors">
+                        PORTC
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid/Tabela de Pinos -->
+            <div class="rounded-2xl bg-slate-900/70 border border-slate-800 overflow-hidden shadow-2xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 bg-slate-950/60 text-xs font-mono uppercase text-slate-400">
+                                <th class="py-4 px-5">Pino</th>
+                                <th class="py-4 px-5">Porto</th>
+                                <th class="py-4 px-5">Macro (pinout.h)</th>
+                                <th class="py-4 px-5">Periférico / Função</th>
+                                <th class="py-4 px-5">Módulo Ligado</th>
+                                <th class="py-4 px-5">Direção</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pinout-tbody" class="divide-y divide-slate-800/70 text-sm">
+                            <!-- Preenchido via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. ALOCAÇÃO DE TIMERS E PERIFÉRICOS -->
+    <section id="timers" class="py-20 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-12">
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Gestão de Tempo Real</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">Alocação de Timers e Periféricos</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Os três temporizadores de hardware do ATmega328P trabalham de forma independente e sem sobreposição, 
+                    garantindo PWM estável, medições precisas de tempo e execução determinística.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- TIMER 0 -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6 flex flex-col">
+                    <div class="flex items-center justify-between mb-5">
+                        <span class="px-3 py-1 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 font-mono text-xs font-semibold">
+                            8 BITS
+                        </span>
+                        <span class="text-xs font-mono text-slate-500">OC0A · OC0B</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">Timer 0 — PWM dos Motores</h3>
+                    <p class="text-sm text-slate-400 mb-6 flex-1">
+                        Dedicado exclusivamente ao controlo de velocidade dos dois motores DC através dos pinos de comparação de hardware da ponte H L298N.
+                    </p>
+                    <div class="space-y-3 pt-4 border-t border-slate-800 font-mono text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Pinos</span>
+                            <span class="text-slate-200">PD5 (ENA) / PD6 (ENB)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Modo</span>
+                            <span class="text-sky-300">Fast PWM (0–255)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Módulo</span>
+                            <span class="text-slate-200">motores.c / motores.h</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TIMER 1 -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-cyan-500/40 p-6 flex flex-col shadow-lg shadow-cyan-950/30">
+                    <div class="flex items-center justify-between mb-5">
+                        <span class="px-3 py-1 rounded-md bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-xs font-semibold">
+                            16 BITS
+                        </span>
+                        <span class="text-xs font-mono text-cyan-400">ATOMIC_BLOCK</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">Timer 1 — Sonar &amp; Encoders</h3>
+                    <p class="text-sm text-slate-400 mb-6 flex-1">
+                        Relógio contínuo (<em class="text-slate-200">free-running</em>) em modo normal com <strong class="text-cyan-300">prescaler 8</strong>. 
+                        Partilhado por captura manual em <code class="text-cyan-300">INT0</code> (eco do sonar HC-SR04) e <code class="text-cyan-300">PCINT1</code> (período entre flancos dos encoders).
+                    </p>
+                    <div class="space-y-3 pt-4 border-t border-slate-800 font-mono text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Resolução</span>
+                            <span class="text-cyan-300">0,667 µs / tick</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Overflow (65536)</span>
+                            <span class="text-slate-200">43,69 ms</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Proteção</span>
+                            <span class="text-emerald-300">ATOMIC_RESTORESTATE</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TIMER 2 -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6 flex flex-col">
+                    <div class="flex items-center justify-between mb-5">
+                        <span class="px-3 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-semibold">
+                            8 BITS
+                        </span>
+                        <span class="text-xs font-mono text-slate-500">CTC · OCR2A=124</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">Timer 2 — Base de Tempo</h3>
+                    <p class="text-sm text-slate-400 mb-6 flex-1">
+                        Gera uma interrupção periódica exata a <strong class="text-emerald-300">1500 Hz (0,667 ms)</strong> com prescaler 64. 
+                        Alimenta o LED de estado de 1 Hz (PB1) e gera flags determinísticas para os sensores e controlo.
+                    </p>
+                    <div class="space-y-3 pt-4 border-t border-slate-800 font-mono text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Flags Geradas</span>
+                            <span class="text-emerald-300">10 / 20 / 50 / 100 ms</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">LED 1 Hz</span>
+                            <span class="text-slate-200">750 ticks (500 ms ON/OFF)</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Módulo</span>
+                            <span class="text-slate-200">timer2.c / timer2.h</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. ARQUITETURA DE SOFTWARE MODULAR -->
+    <section id="arquitetura" class="py-20 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-12">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Engenharia de Software</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">Arquitetura de Software Modular</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Separação clara entre drivers de hardware (<code class="text-slate-200">.c/.h</code>), temporização centralizada e lógica de controlo. 
+                    Facilita a depuração isolada em bancada e evita conflitos de registos.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="modules-grid">
+                <!-- Preenchido via JavaScript -->
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. GALERIA DO PROJETO: DO ESQUEMÁTICO AO AGV FUNCIONAL -->
+    <!-- 5. GALERIA DO PROJETO: DO PROTÓTIPO AO AGV FINAL -->
+    <section id="galeria" class="py-20 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-12">
+                <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Prototipagem Real · Evolução do Projeto</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">Evolução do Desenvolvimento</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Registo cronológico de todas as fases: desde a estrutura mecânica base e protótipo de testes em breadboard, 
+                    até ao projeto em KiCad, fabrico da PCB própria e integração final na pista.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- 1. Estrutura Base -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/AGV_estrutura.jpg.jpeg', '1. Estrutura Mecânica do Robô', 'Chassis acrílico montado apenas com motores, rodas e suportes, sem cablagem nem breadboard.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/AGV_estrutura.jpg.jpeg" alt="Estrutura mecânica do AGV sem fios nem breadboard"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=AGV_estrutura.jpg';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-slate-500/40 text-slate-300 font-mono text-[11px]">
+                            01 · Estrutura Base
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">Estrutura do Robô</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Chassis nu com motores DC, rodas e fixações mecânicas, antes da instalação da eletrónica e cablagem.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 2. Placa dos Sensores Infravermelhos -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/Sensores_placa.jpg.jpeg', '2. Placa de Sensores Infravermelhos (CNY70)', 'Módulo artesanal com os 3 sensores óticos CNY70 para deteção da linha preta na pista.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/Sensores_placa.jpg.jpeg" alt="Placa dos sensores infravermelhos CNY70"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/fb7185?text=Sensores_placa.jpg.jpeg';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-rose-500/40 text-rose-300 font-mono text-[11px]">
+                            02 · Sensores IR
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">Placa de Sensores Infravermelhos</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Barra frontal desenvolvida à medida com os 3 sensores CNY70 e respetivas resistências para leitura analógica via ADC.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 3. AGV de Testes com Breadboard -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/AGV_breadboard.jpg.jpeg', '3. Protótipo de Testes (Breadboard)', 'Montagem provisória em breadboard utilizada para validar o firmware, sensores, sonar e motores antes de fabricar a PCB final.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/AGV_breadboard.jpg.jpeg" alt="AGV de testes montado com breadboard"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/fbbf24?text=AGV_breadboard.jpg.jpeg';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-amber-500/40 text-amber-300 font-mono text-[11px]">
+                            03 · Protótipo Teste
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">AGV de Testes (Breadboard)</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Versão preliminar para testes de bancada e validação dos circuitos e código C antes da passagem para a PCB definitiva.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 4. Esquemático -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/AGV_esquemático.jpg.png', '4. Esquemático Elétrico (KiCad)', 'Blocos de alimentação 7,4 V → +5 V (LM7805 + proteção IRF9540N + BAT_SENSE), ATmega328P @ 12 MHz com desacoplamento, botões e LED, e ligações aos CNY70, sonar, encoders, Bluetooth e L298N.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/AGV_esquemático.jpg.png" alt="Esquemático elétrico do AGV no KiCad"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/22d3ee?text=AGV_esquemático.jpg.png';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-cyan-500/40 text-cyan-300 font-mono text-[11px]">
+                            04 · Esquemático
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">Esquemático Elétrico</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Blocos de alimentação 7,4 V → +5 V (LM7805 + proteção IRF9540N + BAT_SENSE), ATmega328P @ 12 MHz com desacoplamento, botões e LED, e ligações aos CNY70, sonar, encoders, Bluetooth e L298N.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 5. PCB no KiCad -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/AGV_PCB.jpg.png', '5. Layout da PCB no KiCad', 'Encaminhamento de face simples otimizado para fabrico caseiro, com plano de massa e furos de fixação nos 4 cantos.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/AGV_PCB.jpg.png" alt="Layout da PCB no KiCad"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/a78bfa?text=AGV_PCB.jpg.png';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-violet-500/40 text-violet-300 font-mono text-[11px]">
+                            05 · PCB KiCad
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">Layout da PCB no KiCad</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Desenho de face simples com trilhas de alimentação reforçadas, separação de sinais e espaçamento adequado à corrosão.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 6. Placa PCB Pistas de Cobre -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/pcb_cobre.jpg.jpeg', '6. PCB Face Simples (Pistas de Cobre)', 'Pistas e ilhas gravadas/corroídas a partir do layout KiCad, prontas para furação e soldadura.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/pcb_cobre.jpg.jpeg" alt="PCB Face Simples em Cobre"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/f59e0b?text=pcb_cobre.jpg.jpeg';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-amber-500/40 text-amber-300 font-mono text-[11px]">
+                            06 · Pistas de Cobre
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">Placa PCB (Lado do Cobre)</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Placa fabricada e limpa após corrosão, com trilhas contínuas e ilhas definidas para os componentes Through-Hole.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 7. PCB Soldada -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/pcb_soldada.jpg.jpeg', '7. PCB com Componentes Soldados', 'Suporte DIP-28 para ATmega328P, cristal de 12 MHz, LED 1 Hz (PB1), regulador com dissipador e conectores.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/pcb_soldada.jpg.jpeg" alt="PCB com componentes soldados"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=pcb_soldada.jpg.jpeg';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-emerald-500/40 text-emerald-300 font-mono text-[11px]">
+                            07 · PCB Soldada
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">PCB Soldada</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Suporte DIP-28, cristal de 12 MHz com condensadores de carga, botões táteis, regulador de tensão e LED de estado em PB1.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 8. Montagem Final no Carro -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/AGV_pista.jpg.jpeg', '8. Integração da PCB no Chassis Final', 'ATmega328P montado no suporte, borne de alimentação ligado e cablagem dos sensores, encoders e motores.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/AGV_pista.jpg.jpeg" alt="PCB montada no chassis do AGV"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/38bdf8?text=AGV_pista.jpg.jpeg';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-sky-500/40 text-sky-300 font-mono text-[11px]">
+                            08 · Montagem Final
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">Tudo Montado no Carro</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Placa fixada no chassis superior com o ATmega328P @ 12 MHz, alimentação por borne e chicotes ligados aos periféricos.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 9. AGV Completo na Pista -->
+                <div class="glow-card group rounded-2xl bg-slate-900/75 border border-slate-800 overflow-hidden flex flex-col cursor-pointer"
+                     onclick="openLightbox('./assets/img/AGV_pista.jpg.jpeg', '9. AGV Funcional em Testes na Pista', 'Protótipo completo sobre a pista de linha preta com sonar HC-SR04 frontal e barra de sensores infravermelhos.')">
+                    <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                        <img src="./assets/img/AGV_pista.jpg.jpeg" alt="AGV completo em teste na pista"
+                             onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/22d3ee?text=AGV_pista.jpg.jpeg';"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-cyan-500/40 text-cyan-300 font-mono text-[11px]">
+                            09 · Testes em Pista
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-white text-base">Implementação Funcional na Pista</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Robô montado em posição de leitura sobre a linha preta, com sonar HC-SR04 frontal, sensores CNY70 e pack de bateria traseiro.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+
+    <!-- 6. SIMULADOR / CALCULADORA INTERATIVA TIMER 1 -->
+    <section id="simulador" class="py-20 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Ferramenta Interativa · F_CPU = 12 MHz</span>
+                <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2">Simulador de Timer 1, Sonar &amp; Encoders</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Ajusta os <strong class="text-slate-200">ticks</strong> medidos no <code class="text-cyan-300">TCNT1</code> (prescaler 8, 0,667 µs/tick) 
+                    para simular em tempo real o cálculo de distância do <strong class="text-slate-200">HC-SR04</strong> e a velocidade em <strong class="text-slate-200">RPM</strong> dos encoders (40 pulsos/volta).
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Painel de Controlo do Simulador -->
+                <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 flex flex-col justify-between gap-8">
+                    <!-- Slider Ticks -->
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <label for="ticks-slider" class="text-sm font-semibold text-slate-200">
+                                Ticks medidos entre flancos (<code class="text-cyan-400">Δt</code>)
+                            </label>
+                            <span id="ticks-display" class="px-3 py-1 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-cyan-400">
+                                15000 ticks
+                            </span>
+                        </div>
+                        <input id="ticks-slider" type="range" min="150" max="60000" step="50" value="15000" class="w-full cursor-pointer">
+                        <div class="flex justify-between text-[11px] font-mono text-slate-500 mt-2">
+                            <span>150 (0,1 ms)</span>
+                            <span>30000 (20 ms)</span>
+                            <span>60000 (40 ms)</span>
+                        </div>
+                    </div>
+
+                    <!-- Slider Tempo em ms (sincronizado) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <label for="ms-slider" class="text-sm font-semibold text-slate-200">
+                                Tempo equivalente em milissegundos
+                            </label>
+                            <span id="ms-display" class="px-3 py-1 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-emerald-400">
+                                10,00 ms
+                            </span>
+                        </div>
+                        <input id="ms-slider" type="range" min="0.1" max="40" step="0.1" value="10" class="w-full range-emerald cursor-pointer">
+                        <div class="flex justify-between text-[11px] font-mono text-slate-500 mt-2">
+                            <span>0,1 ms</span>
+                            <span>20,0 ms</span>
+                            <span>40,0 ms (Próx. Overflow)</span>
+                        </div>
+                    </div>
+
+                    <!-- Presets Rápidos -->
+                    <div>
+                        <div class="text-xs font-mono text-slate-400 uppercase mb-3">Cenários rápidos de bancada:</div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="setTicksPreset(875)" class="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition-colors">
+                                Obstáculo 10 cm (875 ticks)
+                            </button>
+                            <button onclick="setTicksPreset(2625)" class="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition-colors">
+                                Obstáculo 30 cm (2625 ticks)
+                            </button>
+                            <button onclick="setTicksPreset(15000)" class="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition-colors">
+                                150 RPM (15000 ticks)
+                            </button>
+                            <button onclick="setTicksPreset(7500)" class="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition-colors">
+                                300 RPM (7500 ticks)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Painel de Resultados em Tempo Real -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Microssegundos -->
+                    <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-6 flex flex-col justify-between">
+                        <div class="text-xs font-mono text-slate-400 uppercase">Tempo em Microssegundos</div>
+                        <div class="my-4">
+                            <span id="out-us" class="text-3xl sm:text-4xl font-mono font-bold text-white">10000</span>
+                            <span class="text-sm font-mono text-slate-400 ml-1">µs</span>
+                        </div>
+                        <div class="text-xs font-mono text-slate-500 bg-slate-950/70 rounded-lg px-3 py-2 border border-slate-800/80">
+                            t_us = (ticks * 2) / 3
+                        </div>
+                    </div>
+
+                    <!-- Estado do Overflow -->
+                    <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-6 flex flex-col justify-between">
+                        <div class="text-xs font-mono text-slate-400 uppercase">Margem até Overflow (16-bit)</div>
+                        <div class="my-4">
+                            <span id="out-margin" class="text-3xl sm:text-4xl font-mono font-bold text-emerald-400">77.1%</span>
+                            <span class="text-xs font-mono text-slate-400 block mt-1" id="out-margin-label">Seguro (&lt; 43,69 ms)</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="out-margin-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-150" style="width: 23%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Sonar HC-SR04 -->
+                    <div class="rounded-2xl bg-slate-900/75 border border-cyan-500/30 p-6 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-mono text-cyan-400 uppercase">Sonar HC-SR04</span>
+                            <span id="sonar-status" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Válido</span>
+                        </div>
+                        <div class="my-4">
+                            <span id="out-distance" class="text-3xl sm:text-4xl font-mono font-bold text-cyan-300">171</span>
+                            <span class="text-sm font-mono text-slate-400 ml-1">cm</span>
+                        </div>
+                        <div class="text-xs font-mono text-slate-500 bg-slate-950/70 rounded-lg px-3 py-2 border border-slate-800/80">
+                            d = (t_us * 343) / 20000
+                        </div>
+                    </div>
+
+                    <!-- Encoders 40 PPR -->
+                    <div class="rounded-2xl bg-slate-900/75 border border-emerald-500/30 p-6 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-mono text-emerald-400 uppercase">Encoder (40 PPR)</span>
+                            <span id="encoder-status" class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">PCINT1</span>
+                        </div>
+                        <div class="my-4">
+                            <span id="out-rpm" class="text-3xl sm:text-4xl font-mono font-bold text-emerald-300">150</span>
+                            <span class="text-sm font-mono text-slate-400 ml-1">RPM</span>
+                        </div>
+                        <div class="text-xs font-mono text-slate-500 bg-slate-950/70 rounded-lg px-3 py-2 border border-slate-800/80">
+                            RPM = 1500000 / t_us
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 py-10 bg-slate-950/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-mono">
+            <div>
+                AGV Seguidor de Linha · Projeto de LABSI (ATmega328P @ 12 MHz)
+            </div>
+            <div>
+                Desenvolvido em C Embarcado &amp; KiCad PCB
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal Lightbox para visualização das fotos -->
+    <div id="lightbox-modal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4" onclick="closeLightbox(event)">
+        <div class="relative max-w-4xl w-full rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <button onclick="closeLightbox()" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-slate-950/80 hover:bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center font-bold transition-colors">
+                ✕
+            </button>
+            <img id="lightbox-img" src="" alt="" class="w-full max-h-[70vh] object-contain bg-slate-950">
+            <div class="p-5 border-t border-slate-800">
+                <h4 id="lightbox-title" class="text-lg font-bold text-white"></h4>
+                <p id="lightbox-desc" class="text-sm text-slate-400 mt-1"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lógica Interativa -->
+    <script>
+        // Dados do Pinout Real (pinout.h)
+        const pinoutData = [
+            { pin: 'PD0', port: 'PORTD', macro: 'PIN_RX', func: 'USART RX (Módulo HC-12)', module: 'usart.c', dir: 'IN' },
+            { pin: 'PD1', port: 'PORTD', macro: 'PIN_TX', func: 'USART TX (Módulo HC-12)', module: 'usart.c', dir: 'OUT' },
+            { pin: 'PD2', port: 'PORTD', macro: 'PIN_SONAR_ECHO', func: 'INT0 — Eco do Sonar HC-SR04', module: 'sonar.c', dir: 'IN' },
+            { pin: 'PD3', port: 'PORTD', macro: 'PIN_BTN_START', func: 'INT1 — Botão de Arranque', module: 'main.c', dir: 'IN (Pull-up)' },
+            { pin: 'PD4', port: 'PORTD', macro: 'PIN_SONAR_TRIG', func: 'Trigger do Sonar (10,67 µs)', module: 'sonar.c', dir: 'OUT' },
+            { pin: 'PD5', port: 'PORTD', macro: 'PIN_PWM_ENA', func: 'OC0B — PWM Motor Esquerdo', module: 'motores.c', dir: 'OUT (PWM)' },
+            { pin: 'PD6', port: 'PORTD', macro: 'PIN_PWM_ENB', func: 'OC0A — PWM Motor Direito', module: 'motores.c', dir: 'OUT (PWM)' },
+
+            { pin: 'PB0', port: 'PORTB', macro: 'PIN_MOT_IN1', func: 'Direção Motor L298N (IN1)', module: 'motores.c', dir: 'OUT' },
+            { pin: 'PB1', port: 'PORTB', macro: 'PIN_LED_1HZ', func: 'LED de Estado (Toggle 1 Hz)', module: 'timer2.c', dir: 'OUT' },
+            { pin: 'PB2', port: 'PORTB', macro: 'PIN_MOT_IN2', func: 'Direção Motor L298N (IN2)', module: 'motores.c', dir: 'OUT' },
+            { pin: 'PB4', port: 'PORTB', macro: 'PIN_MOT_IN3', func: 'Direção Motor L298N (IN3)', module: 'motores.c', dir: 'OUT' },
+            { pin: 'PB5', port: 'PORTB', macro: 'PIN_MOT_IN4', func: 'Direção Motor L298N (IN4)', module: 'motores.c', dir: 'OUT' },
+
+            { pin: 'PC0', port: 'PORTC', macro: 'ADC_CNY_LEFT', func: 'ADC0 — Sensor IR CNY70 Esq.', module: 'sensores.c', dir: 'ADC' },
+            { pin: 'PC1', port: 'PORTC', macro: 'ADC_CNY_CENTER', func: 'ADC1 — Sensor IR CNY70 Centro', module: 'sensores.c', dir: 'ADC' },
+            { pin: 'PC2', port: 'PORTC', macro: 'ADC_CNY_RIGHT', func: 'ADC2 — Sensor IR CNY70 Dir.', module: 'sensores.c', dir: 'ADC' },
+            { pin: 'PC3', port: 'PORTC', macro: 'PIN_ENC_LEFT', func: 'PCINT11 — Encoder Ótico Esq.', module: 'encoders.c', dir: 'IN (Pull-up)' },
+            { pin: 'PC4', port: 'PORTC', macro: 'PIN_ENC_RIGHT', func: 'PCINT12 — Encoder Ótico Dir.', module: 'encoders.c', dir: 'IN (Pull-up)' },
+            { pin: 'PC5', port: 'PORTC', macro: 'ADC_BATTERY', func: 'ADC5 — Monitorização Bateria', module: 'sensores.c', dir: 'ADC' }
+        ];
+
+        // Dados dos Módulos de Software
+        const modulesData = [
+            { name: 'main.c', tag: 'Orquestração', color: 'cyan', desc: 'Máquina de estados principal, inicialização dos periféricos e execução cíclica controlada pelas flags do Timer 2.' },
+            { name: 'pinout.h', tag: 'Hardware', color: 'slate', desc: 'Fonte única de verdade para o mapeamento de pinos e diretivas F_CPU do ATmega328P.' },
+            { name: 'timer1.c / .h', tag: 'Timer 1', color: 'cyan', desc: 'Relógio free-running de 16 bits (prescaler 8) com leitura atómica segura para Sonar e Encoders.' },
+            { name: 'timer2.c / .h', tag: 'Timer 2', color: 'emerald', desc: 'Base de tempo CTC a 1500 Hz (0,667 ms), LED 1 Hz em PB1 e flags periódicas (10, 20, 50, 100 ms).' },
+            { name: 'sensores.c / .h', tag: 'ADC', color: 'amber', desc: 'Aquisição analógica dos 3 sensores infravermelhos CNY70 e leitura da tensão da bateria.' },
+            { name: 'sonar.c / .h', tag: 'INT0', color: 'sky', desc: 'Pulso de trigger de 10,67 µs e captura manual do eco do HC-SR04 com proteção ATOMIC_BLOCK.' },
+            { name: 'encoders.c / .h', tag: 'PCINT1', color: 'emerald', desc: 'Deteção de flancos (40 PPR) em PC3/PC4 usando TCNT1 para medir o período e calcular RPM.' },
+            { name: 'motores.c / .h', tag: 'Timer 0', color: 'sky', desc: 'Geração de PWM (OC0A/OC0B) e controlo de sentido através dos 4 pinos de direção do L298N.' },
+            { name: 'pid_direcao.c / .h', tag: 'Controlo', color: 'cyan', desc: 'Cálculo do erro de posição sobre a linha e correção diferencial PID (Kp, Ki, Kd) para os motores.' },
+            { name: 'usart.c / .h', tag: 'HC-12', color: 'amber', desc: 'Comunicação série sem fios para telemetria em tempo real, afinação de ganhos e comandos remotos.' }
+        ];
+
+        function renderPinout(filterPort = 'ALL') {
+            const tbody = document.getElementById('pinout-tbody');
+            const filtered = filterPort === 'ALL' ? pinoutData : pinoutData.filter(p => p.port === filterPort);
+
+            tbody.innerHTML = filtered.map(item => {
+                const portColor = item.port === 'PORTD'
+                    ? 'text-cyan-300 bg-cyan-500/10 border-cyan-500/30'
+                    : item.port === 'PORTB'
+                    ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30'
+                    : 'text-amber-300 bg-amber-500/10 border-amber-500/30';
+
+                const dirColor = item.dir.includes('PWM') || item.dir.includes('OUT')
+                    ? 'text-sky-300'
+                    : item.dir.includes('ADC')
+                    ? 'text-amber-300'
+                    : 'text-slate-300';
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3.5 px-5 font-mono font-bold text-white">${item.pin}</td>
+                        <td class="py-3.5 px-5">
+                            <span class="px-2 py-0.5 rounded text-xs font-mono border ${portColor}">${item.port}</span>
+                        </td>
+                        <td class="py-3.5 px-5 font-mono text-xs text-slate-300">${item.macro}</td>
+                        <td class="py-3.5 px-5 text-slate-200">${item.func}</td>
+                        <td class="py-3.5 px-5 font-mono text-xs text-cyan-400">${item.module}</td>
+                        <td class="py-3.5 px-5 font-mono text-xs ${dirColor}">${item.dir}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderModules() {
+            const grid = document.getElementById('modules-grid');
+            const colorMap = {
+                cyan: 'text-cyan-300 bg-cyan-500/10 border-cyan-500/30',
+                emerald: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
+                sky: 'text-sky-300 bg-sky-500/10 border-sky-500/30',
+                amber: 'text-amber-300 bg-amber-500/10 border-amber-500/30',
+                slate: 'text-slate-300 bg-slate-800 border-slate-700'
+            };
+
+            grid.innerHTML = modulesData.map(m => `
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-5 flex flex-col">
+                    <span class="self-start px-2 py-0.5 rounded text-[10px] font-mono border ${colorMap[m.color]} mb-3">
+                        ${m.tag}
+                    </span>
+                    <h3 class="font-mono font-bold text-white text-sm mb-2">${m.name}</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed flex-1">${m.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        // Configurar Filtros de Porto
+        document.querySelectorAll('.port-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.port-btn').forEach(b => {
+                    b.classList.remove('bg-cyan-500', 'text-slate-950', 'active');
+                    b.classList.add('bg-slate-900', 'text-slate-300', 'border', 'border-slate-700');
+                });
+                btn.classList.remove('bg-slate-900', 'text-slate-300', 'border', 'border-slate-700');
+                btn.classList.add('bg-cyan-500', 'text-slate-950', 'active');
+                renderPinout(btn.dataset.port);
+            });
+        });
+
+        // Lógica do Simulador Timer 1 (12 MHz, Prescaler 8 => 2/3 us por tick)
+        const ticksSlider = document.getElementById('ticks-slider');
+        const msSlider = document.getElementById('ms-slider');
+
+        function updateSimulatorFromTicks(ticks) {
+            ticks = Math.max(150, Math.min(60000, Math.round(ticks)));
+            const t_us = Math.round((ticks * 2) / 3);
+            const t_ms = t_us / 1000;
+            const distance_cm = Math.round((t_us * 343) / 20000);
+            const rpm = t_us > 0 ? Math.round(1500000 / t_us) : 0;
+
+            const usagePct = (ticks / 65536) * 100;
+            const marginPct = 100 - usagePct;
+
+            // Atualizar Displays
+            document.getElementById('ticks-display').textContent = `${ticks} ticks`;
+            document.getElementById('ms-display').textContent = `${t_ms.toFixed(2).replace('.', ',')} ms`;
+            document.getElementById('out-us').textContent = t_us;
+            document.getElementById('out-distance').textContent = distance_cm;
+            document.getElementById('out-rpm').textContent = rpm;
+
+            document.getElementById('out-margin').textContent = `${marginPct.toFixed(1)}%`;
+            document.getElementById('out-margin-bar').style.width = `${usagePct.toFixed(1)}%`;
+
+            // Estado do Sonar
+            const sonarBadge = document.getElementById('sonar-status');
+            if (distance_cm < 2) {
+                sonarBadge.textContent = 'Zona Morta (<2 cm)';
+                sonarBadge.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            } else if (distance_cm > 400) {
+                sonarBadge.textContent = 'Pista Livre (>4 m)';
+                sonarBadge.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700';
+            } else {
+                sonarBadge.textContent = 'Alcance Válido';
+                sonarBadge.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            }
+
+            // Sincronizar sliders
+            ticksSlider.value = ticks;
+            msSlider.value = t_ms.toFixed(1);
+        }
+
+        ticksSlider.addEventListener('input', (e) => {
+            updateSimulatorFromTicks(Number(e.target.value));
+        });
+
+        msSlider.addEventListener('input', (e) => {
+            const ms = Number(e.target.value);
+            const ticks = (ms * 1000 * 3) / 2;
+            updateSimulatorFromTicks(ticks);
+        });
+
+        function setTicksPreset(ticks) {
+            updateSimulatorFromTicks(ticks);
+        }
+
+        // Lightbox da Galeria
+        function openLightbox(src, title, desc) {
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('lightbox-img').alt = title;
+            document.getElementById('lightbox-title').textContent = title;
+            document.getElementById('lightbox-desc').textContent = desc;
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeLightbox();
+                toggleSidebar(false);
+            }
+        });
+
+        // Inicializar
+        renderPinout('ALL');
+        renderModules();
+        updateSimulatorFromTicks(15000);
+
+        // Lógica da Barra Lateral Deslizante
+        const sidebarDrawer = document.getElementById('sidebar-drawer');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const sidebarOpenBtn = document.getElementById('sidebar-open-btn');
+
+        function toggleSidebar(open) {
+            if (open) {
+                sidebarDrawer.classList.remove('-translate-x-full');
+                sidebarOverlay.classList.remove('opacity-0', 'pointer-events-none');
+                sidebarOverlay.classList.add('opacity-100');
+            } else {
+                sidebarDrawer.classList.add('-translate-x-full');
+                sidebarOverlay.classList.add('opacity-0', 'pointer-events-none');
+                sidebarOverlay.classList.remove('opacity-100');
+            }
+        }
+
+        if (sidebarOpenBtn) {
+            sidebarOpenBtn.addEventListener('click', () => toggleSidebar(true));
+        }
+
+    </script>
+</body>
+</html>

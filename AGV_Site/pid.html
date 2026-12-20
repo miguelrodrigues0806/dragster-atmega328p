@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controlo de Direção PID — AGV LABSI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bgdark: '#0b0f19',
+                        carddark: '#111827',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            background-image:
+                radial-gradient(circle at 15% 10%, rgba(34, 211, 238, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 30%, rgba(52, 211, 153, 0.07) 0%, transparent 45%),
+                linear-gradient(to right, rgba(30, 41, 59, 0.25) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Sliders estilizados */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #1f2937;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 9999px;
+            background: #22d3ee;
+            border: 2px solid #0b0f19;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .range-emerald::-webkit-slider-thumb {
+            background: #34d399;
+            box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
+        }
+        .range-amber::-webkit-slider-thumb {
+            background: #fbbf24;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+        }
+
+        .glow-card {
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glow-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 211, 238, 0.4);
+            box-shadow: 0 12px 30px -12px rgba(34, 211, 238, 0.15);
+        }
+
+        /* Realce de sintaxe C */
+        .c-kw { color: #c084fc; font-weight: 600; }
+        .c-ty { color: #38bdf8; }
+        .c-fn { color: #2dd4bf; }
+        .c-nm { color: #fbbf24; }
+        .c-cm { color: #64748b; font-style: italic; }
+        .c-pp { color: #f472b6; }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+
+    <!-- 1. BARRA DE NAVEGAÇÃO SUPERIOR -->
+    <header class="sticky top-0 z-50 backdrop-blur-md bg-[#0b0f19]/85 border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 shrink-0">
+                <button id="sidebar-open-btn" aria-label="Abrir menu lateral"
+                    class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-cyan-400 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"></path>
+                    </svg>
+                </button>
+
+                <a href="index.html" class="flex items-center gap-2.5 text-slate-100 font-bold text-sm sm:text-base">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center">
+                        <span class="font-mono text-xs text-cyan-400">AGV</span>
+                    </div>
+                    <span class="hidden sm:inline">AGV<span class="text-cyan-400">.LABSI</span></span>
+                </a>
+            </div>
+
+            <nav class="hidden lg:flex items-center gap-6 text-xs sm:text-sm font-medium text-slate-400">
+                <a href="#diagrama" class="hover:text-cyan-400 transition-colors">Diagrama</a>
+                <a href="#matematica" class="hover:text-cyan-400 transition-colors">Matemática</a>
+                <a href="#simulador" class="hover:text-emerald-400 transition-colors">Simulador</a>
+                <a href="#tuning" class="hover:text-amber-400 transition-colors">Tuning</a>
+                <a href="#codigo" class="hover:text-cyan-400 transition-colors">Código</a>
+            </nav>
+
+            <a href="#simulador" class="px-3.5 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold font-mono transition-colors shrink-0">
+                Simulador ao Vivo
+            </a>
+        </div>
+    </header>
+
+    <!-- 2. HERO SECTION -->
+    <section class="relative pt-14 pb-16 sm:pt-20 sm:pb-24">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#111827] border border-slate-700/80 text-cyan-400 text-xs font-mono mb-6">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
+                Malha Fechada · pid_direcao.c / .h
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
+                Controlo de Direção
+                <span class="block mt-1 bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">
+                    PID em Tempo Discreto
+                </span>
+            </h1>
+
+            <p class="mt-6 text-base sm:text-lg text-slate-400 max-w-3xl mx-auto leading-relaxed">
+                O algoritmo PID transforma a leitura analógica dos <span class="text-slate-200 font-medium">3 sensores infravermelhos CNY70</span>
+                numa correção diferencial suave aplicada aos dois motores DC através do driver <span class="text-amber-300 font-medium">L298N</span>
+                (Fast PWM de 8 bits no Timer 0 do <span class="text-cyan-300 font-medium">ATmega328P @ 12 MHz</span>).
+            </p>
+
+            <div class="mt-8 flex flex-wrap justify-center gap-2.5">
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-slate-700 text-xs sm:text-sm font-mono text-cyan-300">
+                    3x CNY70 (ADC0..ADC2)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-slate-700 text-xs sm:text-sm font-mono text-emerald-300">
+                    Anti-Windup Integrado
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-slate-700 text-xs sm:text-sm font-mono text-amber-300">
+                    Clamp PWM [0 .. 255]
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-slate-700 text-xs sm:text-sm font-mono text-sky-300">
+                    Δt = 10 ms / 20 ms
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. DIAGRAMA EM BLOCOS DA MALHA FECHADA -->
+    <section id="diagrama" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Arquitetura de Controlo</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Diagrama em Blocos da Malha Fechada</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    O fluxo completo desde a deteção física da fita preta na pista até à atuação diferencial nos motores do AGV.
+                </p>
+            </div>
+
+            <div class="rounded-2xl bg-[#111827] border border-slate-800 p-6 sm:p-8">
+                <!-- Linha superior (Ação Direta) -->
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
+                    <!-- Bloco 1 -->
+                    <div class="p-4 rounded-xl bg-slate-950 border border-amber-500/40 text-center">
+                        <div class="text-[10px] font-mono text-amber-400 uppercase mb-1">1. Medição</div>
+                        <div class="font-bold text-white text-sm">3× CNY70</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">ADC0 · ADC1 · ADC2</div>
+                    </div>
+
+                    <!-- Seta + Bloco 2 -->
+                    <div class="relative p-4 rounded-xl bg-slate-950 border border-cyan-500/40 text-center">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-cyan-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-cyan-400 uppercase mb-1">2. Erro e[k]</div>
+                        <div class="font-bold text-white text-sm">Média Ponderada</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">[-1000 .. +1000]</div>
+                    </div>
+
+                    <!-- Seta + Bloco 3 -->
+                    <div class="relative p-4 rounded-xl bg-cyan-950/30 border border-cyan-400/60 text-center shadow-lg shadow-cyan-950/30">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-cyan-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-cyan-300 uppercase mb-1">3. Controlador</div>
+                        <div class="font-bold text-white text-sm">Algoritmo PID</div>
+                        <div class="text-[11px] font-mono text-emerald-300 mt-1">u[k] = P + I + D</div>
+                    </div>
+
+                    <!-- Seta + Bloco 4 -->
+                    <div class="relative p-4 rounded-xl bg-slate-950 border border-emerald-500/40 text-center">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-emerald-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-emerald-400 uppercase mb-1">4. Mistura</div>
+                        <div class="font-bold text-white text-sm">Diferencial PWM</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">Base ± u[k] (0..255)</div>
+                    </div>
+
+                    <!-- Seta + Bloco 5 -->
+                    <div class="relative p-4 rounded-xl bg-slate-950 border border-sky-500/40 text-center">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-sky-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-sky-400 uppercase mb-1">5. Atuação</div>
+                        <div class="font-bold text-white text-sm">L298N &amp; Motores</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">OCR0A · OCR0B</div>
+                    </div>
+                </div>
+
+                <!-- Linha de Realimentação -->
+                <div class="mt-6 pt-5 border-t border-dashed border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-400">
+                    <span class="text-amber-300">↖ Realimentação Física:</span>
+                    <span class="px-4 py-1.5 rounded-full bg-slate-950 border border-slate-700 text-slate-200">
+                        Movimento do AGV sobre a Pista (nova posição relativa à linha preta)
+                    </span>
+                    <span class="text-cyan-300">↺ Novo ciclo a cada Δt (Timer 2)</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. MATEMÁTICA DO PID EM TEMPO DISCRETO -->
+    <section id="matematica" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Fundamento Matemático</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Matemática do PID em Tempo Discreto</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Como o microcontrolador executa o ciclo de controlo a intervalos fixos (<code class="text-cyan-300">dt</code> definido pelo Timer 2), a integral transforma-se numa soma acumulada e a derivada numa diferença finita.
+                </p>
+            </div>
+
+            <!-- Cálculo do Erro + Equação -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono font-bold flex items-center justify-center text-sm">1</span>
+                        <h3 class="text-lg font-bold text-white">Cálculo do Erro com 3× CNY70</h3>
+                    </div>
+                    <p class="text-sm text-slate-400 mb-4">
+                        Atribuímos pesos simétricos aos 3 sensores (Esquerdo <code class="text-amber-300">-1000</code>, Centro <code class="text-emerald-300">0</code>, Direito <code class="text-cyan-300">+1000</code>) para obter uma posição contínua via média ponderada:
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs sm:text-sm space-y-2 text-slate-200">
+                        <div class="text-cyan-300">soma = s_esq + s_cen + s_dir</div>
+                        <div class="text-emerald-300 font-bold">e[k] = (-1000·s_esq + 0·s_cen + 1000·s_dir) / soma</div>
+                        <div class="pt-2 border-t border-slate-800 text-xs text-slate-400">
+                            - Linha centrada: <span class="text-emerald-400">e[k] = 0</span><br>
+                            - Linha à esquerda: <span class="text-amber-300">e[k] &lt; 0</span> (virar à esquerda)<br>
+                            - Linha à direita: <span class="text-cyan-300">e[k] &gt; 0</span> (virar à direita)
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-cyan-500/35 p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono font-bold flex items-center justify-center text-sm">2</span>
+                        <h3 class="text-lg font-bold text-white">Equação PID Discreta &amp; Proteções</h3>
+                    </div>
+                    <p class="text-sm text-slate-400 mb-4">
+                        O sinal de controlo <code class="text-cyan-300">u[k]</code> é somado/subtraído à velocidade base, com <strong>Anti-Windup</strong> na integral e <strong>saturação</strong> nos registos PWM de 8 bits:
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs sm:text-sm space-y-2 text-slate-200">
+                        <div class="text-emerald-300 font-bold">u[k] = Kp·e[k] + Ki·integral + Kd·(e[k] - e_ant) / dt</div>
+                        <div class="text-amber-300 text-xs">integral = clamp(integral + e[k]·dt, -I_MAX, +I_MAX)</div>
+                        <div class="pt-2 border-t border-slate-800 text-xs">
+                            <div>PWM_Esq = clamp(PWM_Base + u[k], <span class="text-cyan-300">0</span>, <span class="text-cyan-300">255</span>)</div>
+                            <div>PWM_Dir = clamp(PWM_Base - u[k], <span class="text-cyan-300">0</span>, <span class="text-cyan-300">255</span>)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Papel físico de Kp, Ki e Kd -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-6">
+                    <span class="inline-block px-2.5 py-1 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-xs font-bold mb-3">
+                        P · Kp · e[k]
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-2">Ação Proporcional</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        Atua no <strong class="text-slate-200">presente</strong>: quanto maior o desvio da linha, mais forte o robô corrige. Se <code class="text-cyan-300">Kp</code> for baixo, o robô sai em curvas fechadas; se for demasiado alto, oscila violentamente (zig-zag).
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-6">
+                    <span class="inline-block px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-xs font-bold mb-3">
+                        I · Ki · ∑ e[k]·dt
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-2">Ação Integral</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        Atua no <strong class="text-slate-200">passado</strong>: elimina erros estacionários constantes (por exemplo, se um motor tiver ligeiramente mais atrito que o outro). Exige <strong class="text-amber-300">Anti-Windup</strong> para não saturar fora da linha.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-6">
+                    <span class="inline-block px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-bold mb-3">
+                        D · Kd · Δe / dt
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-2">Ação Derivativa</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">
+                        Atua no <strong class="text-slate-200">futuro</strong> (amortecimento): reage à rapidez com que o erro está a mudar, travando a oscilação causada pelo <code class="text-cyan-300">Kp</code> quando o AGV regressa ao centro da fita preta.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. SIMULADOR INTERATIVO EM TEMPO REAL -->
+    <section id="simulador" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-8 gap-4">
+                <div>
+                    <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Simulação HTML5 Canvas</span>
+                    <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Simulador Interativo de Pista &amp; PID</h2>
+                    <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                        Ajusta os ganhos <code class="text-cyan-300">Kp</code>, <code class="text-amber-300">Ki</code>, <code class="text-emerald-300">Kd</code> e a velocidade base para observar em tempo real o comportamento do AGV nas curvas.
+                    </p>
+                </div>
+
+                <!-- Presets -->
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="applyPreset(0.18, 0.0, 0.0, 155)" class="px-3.5 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-mono font-semibold transition-colors">
+                        Só P (Oscila)
+                    </button>
+                    <button onclick="applyPreset(0.14, 0.0, 0.85, 160)" class="px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-semibold transition-colors">
+                        PD Estável (Recomendado)
+                    </button>
+                    <button onclick="applyPreset(0.24, 0.015, 1.05, 195)" class="px-3.5 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-semibold transition-colors">
+                        PID Agressivo
+                    </button>
+                    <button onclick="resetAGV()" class="px-3.5 py-2 rounded-lg bg-[#111827] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-mono font-semibold transition-colors">
+                        Reset AGV
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Canvas da Pista -->
+                <div class="lg:col-span-8 flex flex-col gap-4">
+                    <div class="rounded-2xl bg-[#111827] border border-slate-800 overflow-hidden shadow-2xl">
+                        <div class="px-4 py-2.5 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between text-xs font-mono text-slate-400">
+                            <span>Pista Fechada de Teste (Linha Preta)</span>
+                            <span id="sim-status" class="text-emerald-400">● Em execução</span>
+                        </div>
+                        <div class="w-full aspect-[16/9] bg-slate-950 relative" id="track-container">
+                            <canvas id="track-canvas" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Gráfico em tempo real do Erro e[k] -->
+                    <div class="rounded-2xl bg-[#111827] border border-slate-800 overflow-hidden">
+                        <div class="px-4 py-2 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between text-xs font-mono">
+                            <span class="text-slate-300">Gráfico em Tempo Real — Erro <code class="text-cyan-400">e[k]</code></span>
+                            <span class="text-slate-500">Escala: -1000 a +1000</span>
+                        </div>
+                        <div class="w-full h-32 bg-slate-950" id="graph-container">
+                            <canvas id="error-graph" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controlos & Telemetria -->
+                <div class="lg:col-span-4 flex flex-col gap-4">
+                    <!-- Sliders -->
+                    <div class="rounded-2xl bg-[#111827] border border-slate-800 p-5 space-y-5">
+                        <h3 class="text-sm font-bold text-white uppercase tracking-wider font-mono">Ganhos do Controlador</h3>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="kp-slider" class="text-cyan-300 font-semibold">Kp (Proporcional)</label>
+                                <span id="kp-val" class="text-white">0.14</span>
+                            </div>
+                            <input id="kp-slider" type="range" min="0" max="0.40" step="0.01" value="0.14" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="ki-slider" class="text-amber-300 font-semibold">Ki (Integral)</label>
+                                <span id="ki-val" class="text-white">0.000</span>
+                            </div>
+                            <input id="ki-slider" type="range" min="0" max="0.05" step="0.002" value="0.0" class="w-full range-amber">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="kd-slider" class="text-emerald-300 font-semibold">Kd (Derivativo)</label>
+                                <span id="kd-val" class="text-white">0.85</span>
+                            </div>
+                            <input id="kd-slider" type="range" min="0" max="2.50" step="0.05" value="0.85" class="w-full range-emerald">
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-800">
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="base-slider" class="text-sky-300 font-semibold">Velocidade Base (PWM)</label>
+                                <span id="base-val" class="text-white">160</span>
+                            </div>
+                            <input id="base-slider" type="range" min="80" max="220" step="5" value="160" class="w-full">
+                        </div>
+                    </div>
+
+                    <!-- Telemetria Instantânea -->
+                    <div class="rounded-2xl bg-[#111827] border border-slate-800 p-5 flex-1">
+                        <h3 class="text-sm font-bold text-white uppercase tracking-wider font-mono mb-4">Telemetria Instantânea</h3>
+                        <div class="grid grid-cols-2 gap-3 font-mono text-xs">
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-slate-500 text-[10px] uppercase">Erro e[k]</div>
+                                <div id="tel-err" class="text-lg font-bold text-white mt-0.5">0</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-slate-500 text-[10px] uppercase">Saída u[k]</div>
+                                <div id="tel-u" class="text-lg font-bold text-cyan-300 mt-0.5">0</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-cyan-400 text-[10px] uppercase">Termo P</div>
+                                <div id="tel-p" class="text-base font-bold text-cyan-300 mt-0.5">0.0</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-amber-400 text-[10px] uppercase">Termo I</div>
+                                <div id="tel-i" class="text-base font-bold text-amber-300 mt-0.5">0.0</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 col-span-2">
+                                <div class="text-emerald-400 text-[10px] uppercase">Termo D</div>
+                                <div id="tel-d" class="text-base font-bold text-emerald-300 mt-0.5">0.0</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-sky-500/30">
+                                <div class="text-sky-400 text-[10px] uppercase">PWM Esq (OC0B)</div>
+                                <div id="tel-pwml" class="text-lg font-bold text-sky-300 mt-0.5">160</div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-sky-500/30">
+                                <div class="text-sky-400 text-[10px] uppercase">PWM Dir (OC0A)</div>
+                                <div id="tel-pwmr" class="text-lg font-bold text-sky-300 mt-0.5">160</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. GUIA PRÁTICO DE AFINAÇÃO (TUNING) -->
+    <section id="tuning" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Defesa Oral de LABSI</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Guia Prático de Afinação (Tuning) na Pista</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Método empírico recomendado para afinar os ganhos do AGV na pista real sem depender de tentativa e erro aleatória.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-5">
+                    <div class="text-xs font-mono text-cyan-400 mb-2">PASSO 01</div>
+                    <h3 class="font-bold text-white text-base mb-2">Zerar Ki e Kd</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Começa com <code class="text-slate-200">Ki = 0</code> e <code class="text-slate-200">Kd = 0</code> a uma velocidade base moderada (ex.: PWM 130–150) para isolar o efeito proporcional.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-5">
+                    <div class="text-xs font-mono text-cyan-400 mb-2">PASSO 02</div>
+                    <h3 class="font-bold text-white text-base mb-2">Encontrar Kp</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Aumenta <code class="text-cyan-300">Kp</code> gradualmente até o AGV conseguir fazer as curvas mais apertadas sem sair da pista, mesmo com ligeira oscilação nas retas.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-5">
+                    <div class="text-xs font-mono text-emerald-400 mb-2">PASSO 03</div>
+                    <h3 class="font-bold text-white text-base mb-2">Amortecer com Kd</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Aumenta <code class="text-emerald-300">Kd</code> aos poucos (tipicamente 5× a 10× maior que Kp em escala discreta) até eliminar o zig-zag e o robô ficar estável na reta.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-slate-800 p-5">
+                    <div class="text-xs font-mono text-amber-400 mb-2">PASSO 04</div>
+                    <h3 class="font-bold text-white text-base mb-2">Ajustar Ki (se necessário)</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Só adiciona um <code class="text-amber-300">Ki</code> muito pequeno se notares tendência constante para encostar a um lado da fita por assimetria dos motores.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 7. CÓDIGO C MODULAR -->
+    <section id="codigo" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Implementação AVR-GCC</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Código C: <code class="text-cyan-300">pid_direcao.h</code> &amp; <code class="text-emerald-300">pid_direcao.c</code></h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Estrutura limpa com proteção <em>Anti-Windup</em> e saturação de saída compatível com o teu módulo <code>motores.c</code>.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- pid_direcao.h -->
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden flex flex-col">
+                    <div class="px-4 py-2.5 bg-[#111827] border-b border-slate-800 flex items-center justify-between">
+                        <span class="font-mono text-xs font-semibold text-cyan-300">pid_direcao.h</span>
+                        <button onclick="copyCode('code-h', this)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors">
+                            Copiar
+                        </button>
+                    </div>
+                    <pre id="code-h" class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200 flex-1"><code><span class="c-pp">#ifndef PID_DIRECAO_H_</span>
+<span class="c-pp">#define PID_DIRECAO_H_</span>
+
+<span class="c-pp">#include &lt;stdint.h&gt;</span>
+
+<span class="c-cm">// Ganhos padrão do controlador PID</span>
+<span class="c-pp">#define PID_KP_DEFAULT   0.14f</span>
+<span class="c-pp">#define PID_KI_DEFAULT   0.00f</span>
+<span class="c-pp">#define PID_KD_DEFAULT   0.85f</span>
+
+<span class="c-cm">// Limite Anti-Windup da ação integral</span>
+<span class="c-pp">#define PID_I_MAX        200.0f</span>
+
+<span class="c-ty">void</span>    <span class="c-fn">pid_init</span>(<span class="c-ty">float</span> kp, <span class="c-ty">float</span> ki, <span class="c-ty">float</span> kd);
+<span class="c-ty">void</span>    <span class="c-fn">pid_reset</span>(<span class="c-ty">void</span>);
+<span class="c-ty">int16_t</span> <span class="c-fn">pid_calcula_erro_3cny</span>(<span class="c-ty">uint16_t</span> esq, <span class="c-ty">uint16_t</span> cen, <span class="c-ty">uint16_t</span> dir);
+<span class="c-ty">int16_t</span> <span class="c-fn">pid_atualiza</span>(<span class="c-ty">int16_t</span> erro, <span class="c-ty">float</span> dt_s);
+
+<span class="c-pp">#endif</span></code></pre>
+                </div>
+
+                <!-- pid_direcao.c -->
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden flex flex-col">
+                    <div class="px-4 py-2.5 bg-[#111827] border-b border-slate-800 flex items-center justify-between">
+                        <span class="font-mono text-xs font-semibold text-emerald-300">pid_direcao.c</span>
+                        <button onclick="copyCode('code-c', this)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors">
+                            Copiar
+                        </button>
+                    </div>
+                    <pre id="code-c" class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200 flex-1"><code><span class="c-pp">#include "pid_direcao.h"</span>
+
+<span class="c-kw">static</span> <span class="c-ty">float</span> kp_g = PID_KP_DEFAULT;
+<span class="c-kw">static</span> <span class="c-ty">float</span> ki_g = PID_KI_DEFAULT;
+<span class="c-kw">static</span> <span class="c-ty">float</span> kd_g = PID_KD_DEFAULT;
+<span class="c-kw">static</span> <span class="c-ty">float</span> integral = <span class="c-nm">0.0f</span>;
+<span class="c-kw">static</span> <span class="c-ty">int16_t</span> erro_ant = <span class="c-nm">0</span>;
+
+<span class="c-ty">void</span> <span class="c-fn">pid_init</span>(<span class="c-ty">float</span> kp, <span class="c-ty">float</span> ki, <span class="c-ty">float</span> kd) {
+    kp_g = kp; ki_g = ki; kd_g = kd;
+    <span class="c-fn">pid_reset</span>();
+}
+
+<span class="c-ty">void</span> <span class="c-fn">pid_reset</span>(<span class="c-ty">void</span>) {
+    integral = <span class="c-nm">0.0f</span>;
+    erro_ant = <span class="c-nm">0</span>;
+}
+
+<span class="c-cm">// Média ponderada: Esquerdo=-1000, Centro=0, Direito=+1000</span>
+<span class="c-ty">int16_t</span> <span class="c-fn">pid_calcula_erro_3cny</span>(<span class="c-ty">uint16_t</span> esq, <span class="c-ty">uint16_t</span> cen, <span class="c-ty">uint16_t</span> dir) {
+    <span class="c-ty">uint32_t</span> soma = (<span class="c-ty">uint32_t</span>)esq + cen + dir;
+    <span class="c-kw">if</span> (soma &lt; <span class="c-nm">50</span>) <span class="c-kw">return</span> erro_ant; <span class="c-cm">// Linha perdida: mantém último sentido</span>
+    <span class="c-ty">int32_t</span> num = (<span class="c-ty">int32_t</span>)dir * <span class="c-nm">1000</span> - (<span class="c-ty">int32_t</span>)esq * <span class="c-nm">1000</span>;
+    <span class="c-kw">return</span> (<span class="c-ty">int16_t</span>)(num / (<span class="c-ty">int32_t</span>)soma);
+}
+
+<span class="c-ty">int16_t</span> <span class="c-fn">pid_atualiza</span>(<span class="c-ty">int16_t</span> erro, <span class="c-ty">float</span> dt_s) {
+    integral += (<span class="c-ty">float</span>)erro * dt_s;
+    <span class="c-kw">if</span> (integral &gt;  PID_I_MAX) integral =  PID_I_MAX; <span class="c-cm">// Anti-Windup</span>
+    <span class="c-kw">if</span> (integral &lt; -PID_I_MAX) integral = -PID_I_MAX;
+
+    <span class="c-ty">float</span> deriv = (<span class="c-ty">float</span>)(erro - erro_ant) / dt_s;
+    erro_ant = erro;
+
+    <span class="c-ty">float</span> u = (kp_g * erro) + (ki_g * integral) + (kd_g * deriv);
+    <span class="c-kw">if</span> (u &gt;  <span class="c-nm">255.0f</span>) u =  <span class="c-nm">255.0f</span>; <span class="c-cm">// Saturação 8 bits</span>
+    <span class="c-kw">if</span> (u &lt; -<span class="c-nm">255.0f</span>) u = -<span class="c-nm">255.0f</span>;
+    <span class="c-kw">return</span> (<span class="c-ty">int16_t</span>)u;
+}</code></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="border-t border-slate-800/80 py-8 bg-slate-950/60">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-500">
+            <div>AGV Seguidor de Linha · Projeto LABSI (ATmega328P @ 12 MHz)</div>
+            <div class="flex flex-wrap gap-4">
+                <a href="index.html" class="hover:text-cyan-400 transition-colors">Início</a>
+                <a href="encoders.html" class="hover:text-cyan-400 transition-colors">Encoders</a>
+                <a href="motores.html" class="hover:text-cyan-400 transition-colors">Motores DC</a>
+                <a href="pid_velocidade.html" class="hover:text-cyan-400 transition-colors">PID Velocidade</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Lógica do Simulador & Utilitários -->
+    <script>
+        // --- Copiar Código (compatível com iFrames) ---
+        function copyCode(id, btn) {
+            const el = document.getElementById(id);
+            const text = el.innerText;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const old = btn.textContent;
+                btn.textContent = 'Copiado ✓';
+                btn.classList.add('text-emerald-300', 'border-emerald-500/40');
+                setTimeout(() => {
+                    btn.textContent = old;
+                    btn.classList.remove('text-emerald-300', 'border-emerald-500/40');
+                }, 1500);
+            } catch (e) {
+                btn.textContent = 'Erro';
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // --- Simulador Interativo de AGV com PID ---
+        const trackCanvas = document.getElementById('track-canvas');
+        const trackCtx = trackCanvas.getContext('2d');
+        const graphCanvas = document.getElementById('error-graph');
+        const graphCtx = graphCanvas.getContext('2d');
+
+        // Estado dos sliders
+        let kp = 0.14, ki = 0.0, kd = 0.85, basePWM = 160;
+        const kpSlider = document.getElementById('kp-slider');
+        const kiSlider = document.getElementById('ki-slider');
+        const kdSlider = document.getElementById('kd-slider');
+        const baseSlider = document.getElementById('base-slider');
+
+        function syncLabels() {
+            document.getElementById('kp-val').textContent = kp.toFixed(2);
+            document.getElementById('ki-val').textContent = ki.toFixed(3);
+            document.getElementById('kd-val').textContent = kd.toFixed(2);
+            document.getElementById('base-val').textContent = basePWM;
+        }
+
+        kpSlider.addEventListener('input', e => { kp = parseFloat(e.target.value); syncLabels(); });
+        kiSlider.addEventListener('input', e => { ki = parseFloat(e.target.value); syncLabels(); });
+        kdSlider.addEventListener('input', e => { kd = parseFloat(e.target.value); syncLabels(); });
+        baseSlider.addEventListener('input', e => { basePWM = parseInt(e.target.value, 10); syncLabels(); });
+
+        function applyPreset(p, i, d, b) {
+            kp = p; ki = i; kd = d; basePWM = b;
+            kpSlider.value = p; kiSlider.value = i; kdSlider.value = d; baseSlider.value = b;
+            syncLabels();
+            resetAGV();
+        }
+
+        // Pista fechada (estádio com ligeira chicane para testar o PID)
+        let trackPoints = [];
+        let w = 800, h = 450;
+
+        function buildTrack() {
+            trackPoints = [];
+            const cx = w / 2;
+            const cy = h / 2;
+            const rx = w * 0.36;
+            const ry = h * 0.32;
+            const steps = 360;
+            for (let i = 0; i < steps; i++) {
+                const a = (i / steps) * Math.PI * 2;
+                // Forma suave com reta e curvas acentuadas
+                const wobble = Math.sin(a * 3) * (h * 0.045);
+                const x = cx + Math.cos(a) * rx;
+                const y = cy + Math.sin(a) * ry + wobble;
+                trackPoints.push({ x, y });
+            }
+        }
+
+        // Estado do AGV
+        let agv = {
+            x: 0, y: 0, angle: 0,
+            integral: 0, prevError: 0,
+            errHistory: new Array(160).fill(0)
+        };
+
+        function resetAGV() {
+            if (trackPoints.length < 2) return;
+            const p0 = trackPoints[0];
+            const p1 = trackPoints[1];
+            agv.x = p0.x;
+            agv.y = p0.y;
+            agv.angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+            agv.integral = 0;
+            agv.prevError = 0;
+            agv.errHistory = new Array(160).fill(0);
+        }
+
+        function resizeCanvases() {
+            const tc = document.getElementById('track-container');
+            trackCanvas.width = tc.clientWidth || 800;
+            trackCanvas.height = tc.clientHeight || 450;
+            w = trackCanvas.width;
+            h = trackCanvas.height;
+
+            const gc = document.getElementById('graph-container');
+            graphCanvas.width = gc.clientWidth || 800;
+            graphCanvas.height = gc.clientHeight || 128;
+
+            buildTrack();
+            resetAGV();
+        }
+
+        function getClosestPointError(sx, sy) {
+            let bestDist = Infinity;
+            let bestIdx = 0;
+            for (let i = 0; i < trackPoints.length; i++) {
+                const dx = sx - trackPoints[i].x;
+                const dy = sy - trackPoints[i].y;
+                const d = dx * dx + dy * dy;
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestIdx = i;
+                }
+            }
+            const p = trackPoints[bestIdx];
+            const pNext = trackPoints[(bestIdx + 1) % trackPoints.length];
+            const tx = pNext.x - p.x;
+            const ty = pNext.y - p.y;
+            const tLen = Math.hypot(tx, ty) || 1;
+            // Vetor normal à pista para determinar sinal (esq/dir)
+            const nx = -ty / tLen;
+            const ny = tx / tLen;
+            const signedDist = (sx - p.x) * nx + (sy - p.y) * ny;
+            // Normaliza distância (-28px..+28px -> -1000..+1000)
+            let err = Math.round((signedDist / 28) * 1000);
+            if (err > 1000) err = 1000;
+            if (err < -1000) err = -1000;
+            return { err, absDist: Math.sqrt(bestDist) };
+        }
+
+        function clamp(v, min, max) {
+            return Math.max(min, Math.min(max, v));
+        }
+
+        function stepSimulation() {
+            // Posição da barra de sensores à frente do AGV
+            const sensorOffset = 18;
+            const sx = agv.x + Math.cos(agv.angle) * sensorOffset;
+            const sy = agv.y + Math.sin(agv.angle) * sensorOffset;
+
+            const { err, absDist } = getClosestPointError(sx, sy);
+
+            // Cálculo PID discreto
+            const dt = 1; // passo normalizado da simulação
+            agv.integral = clamp(agv.integral + err * dt, -3500, 3500);
+            const deriv = (err - agv.prevError) / dt;
+            agv.prevError = err;
+
+            const P = kp * err;
+            const I = ki * agv.integral;
+            const D = kd * deriv;
+            const u = clamp(P + I + D, -255, 255);
+
+            const pwmL = Math.round(clamp(basePWM + u, 0, 255));
+            const pwmR = Math.round(clamp(basePWM - u, 0, 255));
+
+            // Cinemática diferencial simples
+            const speedScale = 0.015;
+            const vL = pwmL * speedScale;
+            const vR = pwmR * speedScale;
+            const v = (vL + vR) * 0.5;
+            const omega = (vR - vL) / 28; // base entre rodas
+
+            agv.angle += omega;
+            agv.x += Math.cos(agv.angle) * v;
+            agv.y += Math.sin(agv.angle) * v;
+
+            // Atualizar histórico do erro
+            agv.errHistory.push(err);
+            if (agv.errHistory.length > 160) agv.errHistory.shift();
+
+            // Atualizar Telemetria
+            document.getElementById('tel-err').textContent = err;
+            document.getElementById('tel-u').textContent = Math.round(u);
+            document.getElementById('tel-p').textContent = P.toFixed(1);
+            document.getElementById('tel-i').textContent = I.toFixed(1);
+            document.getElementById('tel-d').textContent = D.toFixed(1);
+            document.getElementById('tel-pwml').textContent = pwmL;
+            document.getElementById('tel-pwmr').textContent = pwmR;
+
+            const statusEl = document.getElementById('sim-status');
+            if (absDist > 55) {
+                statusEl.textContent = '⚠ Fora da linha!';
+                statusEl.className = 'text-rose-400';
+            } else {
+                statusEl.textContent = '● Em execução';
+                statusEl.className = 'text-emerald-400';
+            }
+
+            drawTrack(sx, sy);
+            drawGraph();
+            requestAnimationFrame(stepSimulation);
+        }
+
+        function drawTrack(sx, sy) {
+            trackCtx.clearRect(0, 0, w, h);
+
+            // Fundo claro/neutro subtil estilo pista de laboratório
+            trackCtx.fillStyle = '#0f172a';
+            trackCtx.fillRect(0, 0, w, h);
+
+            // Grelha suave
+            trackCtx.strokeStyle = 'rgba(51, 65, 85, 0.28)';
+            trackCtx.lineWidth = 1;
+            for (let gx = 0; gx < w; gx += 40) {
+                trackCtx.beginPath();
+                trackCtx.moveTo(gx, 0);
+                trackCtx.lineTo(gx, h);
+                trackCtx.stroke();
+            }
+            for (let gy = 0; gy < h; gy += 40) {
+                trackCtx.beginPath();
+                trackCtx.moveTo(0, gy);
+                trackCtx.lineTo(w, gy);
+                trackCtx.stroke();
+            }
+
+            // Faixa branca da pista
+            trackCtx.beginPath();
+            trackPoints.forEach((p, i) => i === 0 ? trackCtx.moveTo(p.x, p.y) : trackCtx.lineTo(p.x, p.y));
+            trackCtx.closePath();
+            trackCtx.strokeStyle = 'rgba(226, 232, 240, 0.16)';
+            trackCtx.lineWidth = 36;
+            trackCtx.stroke();
+
+            // Linha preta central (guia CNY70)
+            trackCtx.beginPath();
+            trackPoints.forEach((p, i) => i === 0 ? trackCtx.moveTo(p.x, p.y) : trackCtx.lineTo(p.x, p.y));
+            trackCtx.closePath();
+            trackCtx.strokeStyle = '#020617';
+            trackCtx.lineWidth = 10;
+            trackCtx.stroke();
+
+            // Linha guia ciano ultra fina para contraste visual
+            trackCtx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+            trackCtx.lineWidth = 1;
+            trackCtx.stroke();
+
+            // Desenhar AGV
+            trackCtx.save();
+            trackCtx.translate(agv.x, agv.y);
+            trackCtx.rotate(agv.angle);
+
+            // Rodas
+            trackCtx.fillStyle = '#fbbf24';
+            trackCtx.fillRect(-10, -16, 16, 5);
+            trackCtx.fillRect(-10, 11, 16, 5);
+
+            // Chassis
+            trackCtx.fillStyle = '#1e293b';
+            trackCtx.strokeStyle = '#22d3ee';
+            trackCtx.lineWidth = 2;
+            trackCtx.beginPath();
+            trackCtx.roundRect(-14, -12, 30, 24, 6);
+            trackCtx.fill();
+            trackCtx.stroke();
+
+            // Barra de 3 sensores CNY70
+            trackCtx.fillStyle = '#34d399';
+            trackCtx.beginPath(); trackCtx.arc(17, -7, 2.3, 0, Math.PI * 2); trackCtx.fill();
+            trackCtx.beginPath(); trackCtx.arc(17, 0, 2.3, 0, Math.PI * 2); trackCtx.fill();
+            trackCtx.beginPath(); trackCtx.arc(17, 7, 2.3, 0, Math.PI * 2); trackCtx.fill();
+
+            trackCtx.restore();
+
+            // Ponto de leitura do erro
+            trackCtx.fillStyle = 'rgba(34, 211, 238, 0.7)';
+            trackCtx.beginPath();
+            trackCtx.arc(sx, sy, 3, 0, Math.PI * 2);
+            trackCtx.fill();
+        }
+
+        function drawGraph() {
+            const gw = graphCanvas.width;
+            const gh = graphCanvas.height;
+            graphCtx.clearRect(0, 0, gw, gh);
+
+            // Linha zero
+            graphCtx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+            graphCtx.setLineDash([4, 4]);
+            graphCtx.beginPath();
+            graphCtx.moveTo(0, gh / 2);
+            graphCtx.lineTo(gw, gh / 2);
+            graphCtx.stroke();
+            graphCtx.setLineDash([]);
+
+            // Curva do erro e[k]
+            graphCtx.strokeStyle = '#22d3ee';
+            graphCtx.lineWidth = 2;
+            graphCtx.beginPath();
+            const len = agv.errHistory.length;
+            for (let i = 0; i < len; i++) {
+                const x = (i / (len - 1)) * gw;
+                const y = (gh / 2) - (agv.errHistory[i] / 1000) * (gh * 0.42);
+                if (i === 0) graphCtx.moveTo(x, y);
+                else graphCtx.lineTo(x, y);
+            }
+            graphCtx.stroke();
+        }
+
+        window.addEventListener('resize', resizeCanvases);
+        window.onload = function () {
+            resizeCanvases();
+            syncLabels();
+            requestAnimationFrame(stepSimulation);
+        };
+    </script>
+    <script src="./js/sidebar.js"></script>
+</body>
+</html>

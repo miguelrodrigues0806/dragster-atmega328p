@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "pinout.h"
+#include "timer1.h"
 #include "timer2.h"
 #include "sonar.h"
 #include "sensores.h"
@@ -20,6 +21,7 @@ int main(void)
 {
 	char msg[100];
 	
+	timer1_init();
     timer2_inic();
 	usart_inic();
 	encoders_init();

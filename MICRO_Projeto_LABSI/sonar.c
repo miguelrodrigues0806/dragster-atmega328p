@@ -2,20 +2,21 @@
 #include "pinout.h"
 #include "sonar.h"
 #include <avr/interrupt.h>
+#include <util/atomic.h>
 
 #if (F_CPU == 12000000UL)
 #define TRIG_PULSE_TICKS 16 //16 * 0,667us = 10,67us
-#define TIME_TICK 2/3
+#define TIME_TICK (2.0/3.0)
 #elif (F_CPU == 8000000UL)
 #define TRIG_PULSE_TICKS 11 //11 * 1us = 11us
-#define  TIME_TICK 1
+#define  TIME_TICK 1.0
 #else
 #error "Unsupported F_CPU value"
 #endif
 
 static volatile uint16_t ticks = 0;
 static volatile uint8_t flag_echo = 0;
-static volatile uint16_t ultimo_tempo = 0;
+static uint32_t ultimo_tempo = 0;
 
 void timer1_sonar_inic(void){
 	TCCR1A = 0;
@@ -48,13 +49,23 @@ void sonar_trigger(void){
 }
 
 uint16_t sonar_ticks(void){
-	if(flag_echo){
-		flag_echo = 0;
-		ultimo_tempo = ticks*TIME_TICK;
-		return ticks*TIME_TICK;
+	uint16_t ticks_copia;
+	uint8_t flag_echo_copia = 0;
+
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+		if(flag_echo){
+			flag_echo = 0;
+			ticks_copia = ticks;
+			flag_echo_copia = 1;
+		}
+	}
+
+	if(flag_echo_copia){
+		ultimo_tempo = ticks_copia*TIME_TICK;
 	}
 	return ultimo_tempo;
 }
+
 
 uint16_t sonar_distance_cm(void){
 	uint32_t t = sonar_ticks();

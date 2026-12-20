@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Engenharia dos Encoders — AGV LABSI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slatebg: '#090d16',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #090d16;
+            color: #e2e8f0;
+            background-image:
+                radial-gradient(circle at 12% 8%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 88% 28%, rgba(16, 185, 129, 0.07) 0%, transparent 45%),
+                linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Sliders estilizados */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #1e293b;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 9999px;
+            background: #06b6d4;
+            border: 2px solid #090d16;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .range-emerald::-webkit-slider-thumb {
+            background: #10b981;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+        }
+
+        .glow-card {
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glow-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(6, 182, 212, 0.4);
+            box-shadow: 0 10px 30px -10px rgba(6, 182, 212, 0.12);
+        }
+
+        /* Realce de sintaxe C */
+        .c-kw { color: #c084fc; font-weight: 600; }   /* keywords */
+        .c-ty { color: #38bdf8; }                     /* types */
+        .c-fn { color: #2dd4bf; }                     /* functions */
+        .c-nm { color: #fbbf24; }                     /* numbers */
+        .c-cm { color: #64748b; font-style: italic; } /* comments */
+        .c-pp { color: #f472b6; }                     /* preprocessor */
+        .c-st { color: #a3e635; }                     /* strings */
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+
+    <!-- 1. HEADER / NAVBAR -->
+    <header class="sticky top-0 z-50 backdrop-blur-md bg-[#090d16]/85 border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <button id="sidebar-open-btn" aria-label="Abrir menu lateral"
+                    class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-cyan-400 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"></path>
+                    </svg>
+                </button>
+
+                <a href="index.html" class="flex items-center gap-3 group">
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-500/40 flex items-center justify-center">
+                        <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                            <rect x="9" y="9" width="6" height="6"></rect>
+                            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+                        </svg>
+                    </div>
+                    <span class="font-bold tracking-tight text-slate-100 text-sm sm:text-base">
+                        AGV<span class="text-cyan-400">.LABSI</span>
+                    </span>
+                </a>
+            </div>
+
+            <nav class="hidden lg:flex items-center gap-6 text-xs sm:text-sm font-medium text-slate-400">
+                <a href="#comparacao" class="hover:text-cyan-400 transition-colors">Comparação</a>
+                <a href="#matematica" class="hover:text-cyan-400 transition-colors">Matemática</a>
+                <a href="#overflow" class="hover:text-cyan-400 transition-colors">Overflow &amp; Timeout</a>
+                <a href="#atomic" class="hover:text-cyan-400 transition-colors">ATOMIC_BLOCK</a>
+                <a href="#simulador" class="hover:text-emerald-400 transition-colors">Simulador</a>
+                <a href="#codigo" class="hover:text-cyan-400 transition-colors">Código</a>
+            </nav>
+
+            <a href="#simulador" class="px-3.5 py-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-semibold font-mono transition-colors">
+                Simulador TCNT1
+            </a>
+        </div>
+    </header>
+
+    <!-- 2. HERO SECTION -->
+    <section class="relative pt-14 pb-16 sm:pt-20 sm:pb-24">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 text-cyan-400 text-xs font-mono mb-6">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                Documentação Técnica · Odometria &amp; Velocidade
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
+                Engenharia dos Encoders:
+                <span class="block mt-1 bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">
+                    Medição de Período com Timer 1
+                </span>
+            </h1>
+
+            <p class="mt-6 text-base sm:text-lg text-slate-400 max-w-3xl mx-auto leading-relaxed">
+                Transição da contagem de pulsos em <span class="text-slate-200 font-medium">janela fixa de 20 ms</span> para
+                a medição de <span class="text-cyan-300 font-medium">período (Δt) entre flancos</span> utilizando
+                interrupções <code class="text-emerald-300">PCINT1</code> e o contador livre <code class="text-cyan-300">TCNT1</code>
+                no ATmega328P a 12 MHz.
+            </p>
+
+            <!-- Badges -->
+            <div class="mt-8 flex flex-wrap justify-center gap-2.5">
+                <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs sm:text-sm font-mono text-cyan-300">
+                    ATmega328P @ 12 MHz
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs sm:text-sm font-mono text-emerald-300">
+                    Prescaler 8 (0,667 µs/tick)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs sm:text-sm font-mono text-sky-300">
+                    40 pulsos/volta (20 ranhuras)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs sm:text-sm font-mono text-amber-300">
+                    PC3 &amp; PC4 (PCINT1)
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. COMPARAÇÃO: OPÇÃO A vs OPÇÃO B -->
+    <section id="comparacao" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Decisão de Arquitetura</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Opção A vs. Opção B</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Por que razão medir o intervalo de tempo entre dois flancos consecutivos elimina os saltos grosseiros na leitura de RPM.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Opção A -->
+                <div class="rounded-2xl bg-slate-900/75 border border-rose-500/30 p-6 sm:p-8 flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 font-mono text-xs font-semibold">
+                            OPÇÃO A · ANTERIOR
+                        </span>
+                        <span class="font-mono text-xs text-slate-400">Janela Fixa</span>
+                    </div>
+                    <h3 class="text-xl sm:text-2xl font-bold text-white mb-2">Janela Fixa (20 ms)</h3>
+                    <p class="text-sm text-slate-400 mb-6">
+                        Conta quantas transições do encoder ocorrem dentro de um intervalo fixo de 20 ms e multiplica por 75.
+                    </p>
+
+                    <ul class="space-y-3 text-sm text-slate-300 flex-1">
+                        <li class="flex items-start gap-3">
+                            <span class="text-rose-400 font-bold mt-0.5">✕</span>
+                            <span><strong class="text-white">Resolução grosseira:</strong> 1 pulso = <code class="text-rose-300">75 RPM</code> de salto mínimo.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-rose-400 font-bold mt-0.5">✕</span>
+                            <span><strong class="text-white">Erro elevado a baixa velocidade:</strong> A 150 RPM reais, alternar entre 2 e 3 pulsos gera leituras de 150 ou 225 RPM (<strong class="text-rose-300">50% de erro</strong>).</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-rose-400 font-bold mt-0.5">✕</span>
+                            <span><strong class="text-white">Atraso fixo:</strong> O controlador PID tem de esperar sempre o fim da janela de 20 ms para ver uma alteração.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Opção B -->
+                <div class="rounded-2xl bg-slate-900/75 border border-emerald-500/40 p-6 sm:p-8 flex flex-col shadow-lg shadow-emerald-950/20">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-semibold">
+                            OPÇÃO B · ESCOLHIDA
+                        </span>
+                        <span class="font-mono text-xs text-emerald-400">Timer 1 Livre</span>
+                    </div>
+                    <h3 class="text-xl sm:text-2xl font-bold text-white mb-2">Medição de Período (Δt)</h3>
+                    <p class="text-sm text-slate-400 mb-6">
+                        Guarda o instante (<code class="text-cyan-300">TCNT1</code>) de cada flanco em <code class="text-emerald-300">PCINT1</code> e calcula o tempo exato decorrido desde o flanco anterior.
+                    </p>
+
+                    <ul class="space-y-3 text-sm text-slate-300 flex-1">
+                        <li class="flex items-start gap-3">
+                            <span class="text-emerald-400 font-bold mt-0.5">✓</span>
+                            <span><strong class="text-white">Altíssima resolução:</strong> Erro de quantização inferior a <code class="text-emerald-300">0,05 RPM</code> a 150 RPM.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-emerald-400 font-bold mt-0.5">✓</span>
+                            <span><strong class="text-white">Atualização a cada flanco:</strong> Nova medição disponível assim que cada ranhura passa pelo sensor ótico.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-emerald-400 font-bold mt-0.5">✓</span>
+                            <span><strong class="text-white">Resposta imediata:</strong> Deteção rápida de aceleração, abrandamento e bloqueio da roda (com <em>timeout</em>).</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. MATEMÁTICA PASSO A PASSO -->
+    <section id="matematica" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Dedução Completa</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Matemática Passo a Passo</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Todas as operações são realizadas em aritmética inteira (<code class="text-slate-200">uint16_t</code> / <code class="text-slate-200">uint32_t</code>) sem usar <code>float</code>, garantindo rapidez no ATmega328P.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Passo 1 -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono font-bold flex items-center justify-center text-sm">1</span>
+                        <h3 class="text-lg font-bold text-white">Base de Tempo do Timer 1</h3>
+                    </div>
+                    <p class="text-sm text-slate-400 mb-4">
+                        Com o cristal de 12 MHz (<code class="text-slate-200">F_CPU</code>) e <strong class="text-cyan-300">Prescaler 8</strong> (<code class="text-slate-200">CS11 = 1</code>):
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs sm:text-sm space-y-2 text-slate-200">
+                        <div>T<sub>tick</sub> = 8 / 12.000.000 Hz = <span class="text-cyan-400 font-bold">0,6667 µs/tick</span></div>
+                        <div>Frequência = <span class="text-emerald-400 font-bold">1.500 ticks/ms</span> (1,5 ticks/µs)</div>
+                        <div>Overflow (65536 ticks) = <span class="text-amber-300 font-bold">43,69 ms</span></div>
+                    </div>
+                </div>
+
+                <!-- Passo 2 -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono font-bold flex items-center justify-center text-sm">2</span>
+                        <h3 class="text-lg font-bold text-white">Ticks → Microssegundos (sem float)</h3>
+                    </div>
+                    <p class="text-sm text-slate-400 mb-4">
+                        Como <code class="text-slate-200">0,6667 = 2/3</code> exato, convertemos os ticks para microssegundos apenas multiplicando por 2 e dividindo por 3:
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs sm:text-sm space-y-2 text-slate-200">
+                        <div class="text-cyan-300 font-bold">dt_us = ((uint32_t)ticks * 2) / 3</div>
+                        <div class="text-slate-400 text-xs">O cast para uint32_t evita overflow em ticks &gt; 32767.</div>
+                        <div class="pt-1 border-t border-slate-800">Ex.: (15000 × 2) / 3 = <span class="text-emerald-400 font-bold">10.000 µs (10 ms)</span></div>
+                    </div>
+                </div>
+
+                <!-- Passo 3 -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono font-bold flex items-center justify-center text-sm">3</span>
+                        <h3 class="text-lg font-bold text-white">Resolução do Disco (XOR)</h3>
+                    </div>
+                    <p class="text-sm text-slate-400 mb-4">
+                        A interrupção <code class="text-emerald-300">PCINT1</code> dispara tanto na subida (<code class="text-slate-200">0→1</code>) como na descida (<code class="text-slate-200">1→0</code>), detetadas por <code class="text-slate-200">estado_atual ^ estado_anterior</code>:
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs sm:text-sm space-y-2 text-slate-200">
+                        <div>Disco ótico: <span class="text-slate-100">20 ranhuras por volta</span></div>
+                        <div>Flancos por ranhura: <span class="text-slate-100">2 (subida + descida)</span></div>
+                        <div>PULSOS_VOLTA = 20 × 2 = <span class="text-emerald-400 font-bold">40 pulsos/volta</span></div>
+                    </div>
+                </div>
+
+                <!-- Passo 4 -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-emerald-500/35 p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-mono font-bold flex items-center justify-center text-sm">4</span>
+                        <h3 class="text-lg font-bold text-white">Fórmula Final de RPM</h3>
+                    </div>
+                    <p class="text-sm text-slate-400 mb-4">
+                        Um minuto tem <code class="text-slate-200">60.000.000 µs</code>. Dividindo pelos <code class="text-slate-200">40</code> pulsos por volta e pelo período <code class="text-cyan-300">dt_us</code>:
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs sm:text-sm space-y-2 text-slate-200">
+                        <div>RPM = 60.000.000 / (40 × dt_us)</div>
+                        <div class="text-emerald-400 font-bold text-base">RPM = 1.500.000 / dt_us</div>
+                        <div class="pt-1 border-t border-slate-800 text-xs text-slate-300">
+                            Exemplo: <span class="text-cyan-300">15000 ticks</span> → <span class="text-white">10.000 µs</span> → <span class="text-white">400 ms/volta</span> → <span class="text-emerald-400 font-bold">150 RPM</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. OVERFLOW UINT16_T, TIMEOUT & FILTRO ANTI-RUÍDO -->
+    <section id="overflow" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Robustez no Mundo Real</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Overflow, Timeout &amp; Filtro Anti-Ruído</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Três proteções essenciais para garantir que a leitura nunca falha durante uma corrida.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Aritmética Modular -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6 flex flex-col">
+                    <span class="self-start px-2.5 py-1 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-[11px] font-semibold mb-4">
+                        ARITMÉTICA MODULAR
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-2">Overflow em uint16_t</h3>
+                    <p class="text-sm text-slate-400 mb-4 flex-1">
+                        Quando <code class="text-cyan-300">TCNT1</code> passa de 65535 para 0 entre dois flancos, a subtração sem sinal dá automaticamente a volta ao círculo — <strong class="text-white">sem precisar de nenhum <code>if</code></strong>.
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs space-y-1.5">
+                        <div class="flex justify-between"><span class="text-slate-400">t_anterior:</span><span class="text-slate-200">60000</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">t_agora:</span><span class="text-slate-200">5000</span></div>
+                        <div class="flex justify-between pt-2 border-t border-slate-800">
+                            <span class="text-cyan-400">(uint16_t)(5000 − 60000)</span>
+                            <span class="text-emerald-400 font-bold">= 10536 ticks</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 pt-1">(65536 − 60000) + 5000 = 10536 ✓</div>
+                    </div>
+                </div>
+
+                <!-- Timeout -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6 flex flex-col">
+                    <span class="self-start px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-[11px] font-semibold mb-4">
+                        RODA PARADA
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-2">Timeout de 30 ms</h3>
+                    <p class="text-sm text-slate-400 mb-4 flex-1">
+                        Quando o motor trava ou para, o pino não muda de estado e a <code class="text-amber-300">ISR</code> nunca mais dispara. Sem <em>timeout</em>, o último RPM ficaria congelado para sempre.
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs space-y-1.5">
+                        <div class="text-slate-300">tempo_parado =</div>
+                        <div class="text-cyan-300 pl-2">timer1_get_ticks() - ultimo_t</div>
+                        <div class="pt-2 border-t border-slate-800 flex justify-between">
+                            <span class="text-slate-400">&gt; 45000 ticks (30 ms)</span>
+                            <span class="text-amber-300 font-bold">→ RPM = 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filtro Anti-Ruído -->
+                <div class="glow-card rounded-2xl bg-slate-900/75 border border-slate-800 p-6 flex flex-col">
+                    <span class="self-start px-2.5 py-1 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 font-mono text-[11px] font-semibold mb-4">
+                        DEBOUNCE TEMPORAL
+                    </span>
+                    <h3 class="text-lg font-bold text-white mb-2">Filtro Anti-Ruído (LM393)</h3>
+                    <p class="text-sm text-slate-400 mb-4 flex-1">
+                        As transições do comparador LM393 podem gerar pequenos picos elétricos (<em>bouncing</em>). Ignoramos qualquer flanco fisicamente impossível para os motores do AGV.
+                    </p>
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 font-mono text-xs space-y-1.5">
+                        <div class="flex justify-between"><span class="text-slate-400">Limiar mínimo:</span><span class="text-rose-300 font-bold">Δt &lt; 450 ticks</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Equivalente:</span><span class="text-slate-200">~300 µs (&gt; 5000 RPM)</span></div>
+                        <div class="pt-2 border-t border-slate-800 text-emerald-400">
+                            Ação: ignorar flanco na ISR ✓
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. ATOMIC_BLOCK (8 BITS VS 16 BITS) -->
+    <section id="atomic" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Segurança de Memória</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">ATOMIC_BLOCK: 8 bits vs. 16 bits</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    O ATmega328P lê apenas <strong>1 byte (8 bits)</strong> de cada vez. Ler uma variável de <strong>16 bits (2 bytes)</strong> partilhada com uma ISR exige proteção atómica.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Diagrama do problema -->
+                <div class="lg:col-span-7 rounded-2xl bg-slate-900/75 border border-slate-800 p-6 sm:p-8">
+                    <h3 class="text-lg font-bold text-white mb-4">O que acontece sem <code class="text-cyan-300">ATOMIC_BLOCK</code>?</h3>
+                    <p class="text-xs sm:text-sm text-slate-400 mb-6">
+                        Imagina uma variável <code class="text-slate-200">uint16_t</code> a mudar de <code class="text-amber-300">0x00FF (255)</code> para <code class="text-emerald-300">0x0100 (256)</code> exatamente a meio da leitura no <code>main()</code>:
+                    </p>
+
+                    <div class="space-y-3 font-mono text-xs sm:text-sm">
+                        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                            <span class="text-slate-300">1. <span class="text-sky-300">main()</span> lê Byte Baixo</span>
+                            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">0xFF</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-rose-950/30 border border-rose-500/40 flex items-center justify-between gap-2">
+                            <span class="text-rose-200">2. ⚡ <span class="font-bold">ISR dispara!</span> Incrementa para</span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">0x0100</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                            <span class="text-slate-300">3. <span class="text-sky-300">main()</span> lê Byte Alto (já alterado)</span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">0x01</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/50 flex items-center justify-between gap-2">
+                            <span class="text-rose-200 font-bold">4. Resultado corrompido:</span>
+                            <span class="text-rose-300 font-bold text-base">0x01FF (511) ≠ 255/256</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Porque RESTORESTATE > cli()/sei() -->
+                <div class="lg:col-span-5 rounded-2xl bg-slate-900/75 border border-emerald-500/35 p-6 sm:p-8 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold text-white mb-4">Por que <code class="text-emerald-300">ATOMIC_RESTORESTATE</code>?</h3>
+                        <p class="text-sm text-slate-400 mb-5">
+                            Em vez de fazer <code class="text-rose-300">cli()</code> e <code class="text-rose-300">sei()</code> manualmente, o macro da <code>&lt;util/atomic.h&gt;</code> guarda o registo <code class="text-cyan-300">SREG</code> antes de desativar as interrupções e restaura-o no fim.
+                        </p>
+                        <ul class="space-y-3 text-sm text-slate-300">
+                            <li class="flex items-start gap-2.5">
+                                <span class="text-emerald-400 font-bold">✓</span>
+                                <span><strong class="text-white">No <code>main()</code>:</strong> se estavam ligadas, volta a ligá-las no fim do bloco.</span>
+                            </li>
+                            <li class="flex items-start gap-2.5">
+                                <span class="text-emerald-400 font-bold">✓</span>
+                                <span><strong class="text-white">Dentro de outra ISR:</strong> mantém-nas desligadas em vez de forçar <code>sei()</code> antes de tempo.</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="mt-6 p-3.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-slate-300">
+                        <span class="c-cm">// Mantém apenas a cópia rápida lá dentro!</span><br>
+                        <span class="c-fn">ATOMIC_BLOCK</span>(ATOMIC_RESTORESTATE) {<br>
+                        &nbsp;&nbsp;copia = periodo_ticks_left;<br>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 7. SIMULADOR INTERATIVO EM TEMPO REAL -->
+    <section id="simulador" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Ferramenta Interativa · Tempo Real</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Simulador de Encoders &amp; Timer 1</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Experimenta capturas reais do registo <code class="text-cyan-300">TCNT1</code> (incluindo <em>overflow</em>) e compara lado a lado a Opção A vs. Opção B.
+                </p>
+            </div>
+
+            <!-- Modo A: Teste de Captura TCNT1 -->
+            <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 mb-8">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800">
+                    <div>
+                        <span class="text-xs font-mono text-cyan-400 uppercase">Modo A</span>
+                        <h3 class="text-xl font-bold text-white">Teste de Captura TCNT1 (0 .. 65535)</h3>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="simOverflowPreset()" class="px-4 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-semibold transition-colors">
+                            Simular Overflow (60000 → 5000)
+                        </button>
+                        <button onclick="simNormalPreset()" class="px-3.5 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-mono transition-colors">
+                            150 RPM (1000 → 16000)
+                        </button>
+                        <button onclick="simNoisePreset()" class="px-3.5 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-mono transition-colors">
+                            Ruído (1000 → 1200)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Inputs -->
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label for="t-prev-slider" class="text-sm font-semibold text-slate-200">t_anterior (uint16_t)</label>
+                                <input id="t-prev-num" type="number" min="0" max="65535" value="1000"
+                                       class="w-28 px-3 py-1 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm text-cyan-300 text-right focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <input id="t-prev-slider" type="range" min="0" max="65535" value="1000" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label for="t-now-slider" class="text-sm font-semibold text-slate-200">t_agora (uint16_t)</label>
+                                <input id="t-now-num" type="number" min="0" max="65535" value="16000"
+                                       class="w-28 px-3 py-1 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm text-emerald-300 text-right focus:outline-none focus:border-emerald-500">
+                            </div>
+                            <input id="t-now-slider" type="range" min="0" max="65535" value="16000" class="w-full range-emerald">
+                        </div>
+
+                        <div id="cap-status-banner" class="p-3.5 rounded-xl border font-mono text-xs bg-emerald-500/10 border-emerald-500/30 text-emerald-300">
+                            ✓ Captura normal sem overflow.
+                        </div>
+                    </div>
+
+                    <!-- Resultados -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
+                            <div class="text-[11px] font-mono text-slate-400 uppercase">Δt em Ticks (uint16_t)</div>
+                            <div id="cap-dt-ticks" class="text-2xl sm:text-3xl font-mono font-bold text-cyan-400 mt-1">15000</div>
+                            <div id="cap-ovf-flag" class="text-[11px] font-mono text-slate-500 mt-1">Overflow: Não</div>
+                        </div>
+                        <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
+                            <div class="text-[11px] font-mono text-slate-400 uppercase">Δt em Microssegundos</div>
+                            <div id="cap-dt-us" class="text-2xl sm:text-3xl font-mono font-bold text-white mt-1">10000 µs</div>
+                            <div class="text-[11px] font-mono text-slate-500 mt-1">(ticks * 2) / 3</div>
+                        </div>
+                        <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
+                            <div class="text-[11px] font-mono text-slate-400 uppercase">Tempo de 1 Volta</div>
+                            <div id="cap-rev-ms" class="text-2xl sm:text-3xl font-mono font-bold text-sky-300 mt-1">400,0 ms</div>
+                            <div class="text-[11px] font-mono text-slate-500 mt-1">40 × Δt</div>
+                        </div>
+                        <div class="rounded-xl bg-slate-950 border border-emerald-500/30 p-4">
+                            <div class="text-[11px] font-mono text-emerald-400 uppercase">RPM Resultante</div>
+                            <div id="cap-rpm" class="text-2xl sm:text-3xl font-mono font-bold text-emerald-300 mt-1">150</div>
+                            <div class="text-[11px] font-mono text-slate-500 mt-1">1.500.000 / dt_us</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modo B: Slider de Velocidade (Comparador Opção A vs B) -->
+            <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8">
+                <div class="mb-6 pb-4 border-b border-slate-800">
+                    <span class="text-xs font-mono text-emerald-400 uppercase">Modo B</span>
+                    <h3 class="text-xl font-bold text-white">Comparador de Velocidade: Opção A (20 ms) vs. Opção B (Período)</h3>
+                </div>
+
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="rpm-slider" class="text-sm font-semibold text-slate-200">Velocidade Real da Roda (0 – 600 RPM)</label>
+                        <span id="rpm-real-display" class="px-3 py-1 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm font-bold text-white">
+                            185 RPM
+                        </span>
+                    </div>
+                    <input id="rpm-slider" type="range" min="0" max="600" step="1" value="185" class="w-full range-emerald">
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="rounded-xl bg-slate-950 border border-slate-800 p-5">
+                        <div class="text-xs font-mono text-slate-400 uppercase mb-2">Δt Esperado entre Flancos</div>
+                        <div id="cmp-dt-us" class="text-2xl font-mono font-bold text-cyan-300">8108 µs</div>
+                        <div id="cmp-dt-ticks" class="text-xs font-mono text-slate-500 mt-1">12162 ticks no Timer 1</div>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-950 border border-rose-500/30 p-5">
+                        <div class="text-xs font-mono text-rose-400 uppercase mb-2">Opção A (Janela 20 ms)</div>
+                        <div id="cmp-opt-a" class="text-2xl font-mono font-bold text-rose-300">150 RPM</div>
+                        <div id="cmp-opt-a-info" class="text-xs font-mono text-slate-400 mt-1">2 pulsos (erro: −35 RPM)</div>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-950 border border-emerald-500/35 p-5">
+                        <div class="text-xs font-mono text-emerald-400 uppercase mb-2">Opção B (Medição Δt)</div>
+                        <div id="cmp-opt-b" class="text-2xl font-mono font-bold text-emerald-300">185 RPM</div>
+                        <div id="cmp-opt-b-info" class="text-xs font-mono text-slate-400 mt-1">Erro de quantização ≈ 0 RPM</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 8. ARQUITETURA DE CÓDIGO -->
+    <section id="codigo" class="py-16 border-t border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Implementação em C (AVR-GCC)</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Arquitetura de Código</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Código modular separando o relógio partilhado (<code class="text-cyan-300">timer1.h / .c</code>) da lógica de captura e cálculo de RPM (<code class="text-emerald-300">encoders.c</code>).
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- timer1.h e timer1.c -->
+                <div class="space-y-6">
+                    <div class="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                            <span class="font-mono text-xs font-semibold text-cyan-300">timer1.h</span>
+                            <span class="font-mono text-[10px] text-slate-500">INTERFACE PÚBLICA</span>
+                        </div>
+                        <pre class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200"><code><span class="c-pp">#ifndef TIMER1_H_</span>
+<span class="c-pp">#define TIMER1_H_</span>
+
+<span class="c-pp">#include &lt;stdint.h&gt;</span>
+
+<span class="c-cm">// Conversão sem float para F_CPU = 12 MHz, Prescaler = 8</span>
+<span class="c-pp">#define TIMER1_TICKS_TO_US(t)  (((uint32_t)(t) * 2) / 3)</span>
+
+<span class="c-ty">void</span>     <span class="c-fn">timer1_init</span>(<span class="c-ty">void</span>);
+<span class="c-ty">uint16_t</span> <span class="c-fn">timer1_get_ticks</span>(<span class="c-ty">void</span>);
+
+<span class="c-pp">#endif</span></code></pre>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                            <span class="font-mono text-xs font-semibold text-cyan-300">timer1.c</span>
+                            <span class="font-mono text-[10px] text-slate-500">RELÓGIO FREE-RUNNING</span>
+                        </div>
+                        <pre class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200"><code><span class="c-pp">#include &lt;avr/io.h&gt;</span>
+<span class="c-pp">#include &lt;util/atomic.h&gt;</span>
+<span class="c-pp">#include "timer1.h"</span>
+
+<span class="c-ty">void</span> <span class="c-fn">timer1_init</span>(<span class="c-ty">void</span>) {
+    TCCR1A = <span class="c-nm">0</span>;               <span class="c-cm">// Modo Normal (0..65535)</span>
+    TCCR1B = <span class="c-nm">0</span>;               <span class="c-cm">// Para o timer</span>
+    TCNT1  = <span class="c-nm">0</span>;               <span class="c-cm">// Limpa contador</span>
+    TIMSK1 = <span class="c-nm">0</span>;               <span class="c-cm">// Sem interrupções do Timer 1</span>
+    TCCR1B = (<span class="c-nm">1</span> &lt;&lt; CS11);     <span class="c-cm">// Prescaler = 8 (0,667 us/tick)</span>
+}
+
+<span class="c-ty">uint16_t</span> <span class="c-fn">timer1_get_ticks</span>(<span class="c-ty">void</span>) {
+    <span class="c-ty">uint16_t</span> ticks;
+    <span class="c-fn">ATOMIC_BLOCK</span>(ATOMIC_RESTORESTATE) {
+        ticks = TCNT1;
+    }
+    <span class="c-kw">return</span> ticks;
+}</code></pre>
+                    </div>
+                </div>
+
+                <!-- encoders.c -->
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden flex flex-col">
+                    <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                        <span class="font-mono text-xs font-semibold text-emerald-300">encoders.c (Núcleo ISR + Cálculo)</span>
+                        <span class="font-mono text-[10px] text-slate-500">PCINT1 · 40 PPR</span>
+                    </div>
+                    <pre class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200 flex-1"><code><span class="c-cm">// Captura rápida na interrupção (sem divisões!)</span>
+<span class="c-fn">ISR</span>(PCINT1_vect) {
+    <span class="c-ty">uint16_t</span> agora = TCNT1;
+    <span class="c-ty">uint8_t</span> atual = PINC &amp; ((<span class="c-nm">1</span> &lt;&lt; PIN_ENC_LEFT) | (<span class="c-nm">1</span> &lt;&lt; PIN_ENC_RIGHT));
+    <span class="c-ty">uint8_t</span> alt = atual ^ estado_anterior;
+
+    <span class="c-kw">if</span> (alt &amp; (<span class="c-nm">1</span> &lt;&lt; PIN_ENC_LEFT)) {
+        <span class="c-ty">uint16_t</span> dt = agora - ultimo_t_left; <span class="c-cm">// Trata overflow</span>
+        <span class="c-kw">if</span> (dt &gt;= <span class="c-nm">450</span>) {                     <span class="c-cm">// Anti-ruído (~300 us)</span>
+            periodo_left = dt;
+            ultimo_t_left = agora;
+            novo_pulso_left = <span class="c-nm">1</span>;
+        }
+    }
+    <span class="c-cm">// ... mesma lógica para PIN_ENC_RIGHT ...</span>
+    estado_anterior = atual;
+}
+
+<span class="c-cm">// Processamento fora da ISR (chamado no main)</span>
+<span class="c-ty">void</span> <span class="c-fn">encoders_calcula_rpm</span>(<span class="c-ty">void</span>) {
+    <span class="c-ty">uint16_t</span> dt_copia, ult_copia;
+    <span class="c-ty">uint8_t</span> houve = <span class="c-nm">0</span>;
+
+    <span class="c-fn">ATOMIC_BLOCK</span>(ATOMIC_RESTORESTATE) {
+        <span class="c-kw">if</span> (novo_pulso_left) {
+            novo_pulso_left = <span class="c-nm">0</span>;
+            dt_copia = periodo_left;
+            houve = <span class="c-nm">1</span>;
+        }
+        ult_copia = ultimo_t_left;
+    }
+
+    <span class="c-kw">if</span> (houve) {
+        <span class="c-ty">uint32_t</span> dt_us = <span class="c-fn">TIMER1_TICKS_TO_US</span>(dt_copia);
+        <span class="c-kw">if</span> (dt_us &gt; <span class="c-nm">0</span>) rpm_left = <span class="c-nm">1500000UL</span> / dt_us;
+    } <span class="c-kw">else if</span> ((<span class="c-fn">timer1_get_ticks</span>() - ult_copia) &gt; <span class="c-nm">45000</span>) {
+        rpm_left = <span class="c-nm">0</span>; <span class="c-cm">// Timeout: 30 ms sem pulsos</span>
+    }
+}</code></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 9. FOOTER -->
+    <footer class="border-t border-slate-800/80 py-8 bg-slate-950/60">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-500">
+            <div>AGV Seguidor de Linha · Projeto LABSI (ATmega328P @ 12 MHz)</div>
+            <a href="index.html" class="text-cyan-400 hover:text-cyan-300 transition-colors">← Voltar à Página Principal</a>
+        </div>
+    </footer>
+
+    <!-- Lógica Interativa dos Simuladores -->
+    <script>
+        // --- MODO A: TESTE DE CAPTURA TCNT1 ---
+        const tPrevSlider = document.getElementById('t-prev-slider');
+        const tPrevNum = document.getElementById('t-prev-num');
+        const tNowSlider = document.getElementById('t-now-slider');
+        const tNowNum = document.getElementById('t-now-num');
+
+        function updateCaptureSim(tPrev, tNow) {
+            tPrev = Math.max(0, Math.min(65535, Math.round(tPrev) || 0));
+            tNow = Math.max(0, Math.min(65535, Math.round(tNow) || 0));
+
+            tPrevSlider.value = tPrev;
+            tPrevNum.value = tPrev;
+            tNowSlider.value = tNow;
+            tNowNum.value = tNow;
+
+            const overflow = tNow < tPrev;
+            // Simula exatamente (uint16_t)(tNow - tPrev)
+            const dtTicks = (tNow - tPrev + 65536) % 65536;
+            const dtUs = Math.floor((dtTicks * 2) / 3);
+            const revMs = (dtUs * 40) / 1000;
+
+            document.getElementById('cap-dt-ticks').textContent = dtTicks;
+            document.getElementById('cap-ovf-flag').textContent = overflow ? 'Overflow: Sim (65536 tratado)' : 'Overflow: Não';
+            document.getElementById('cap-dt-us').textContent = `${dtUs} µs`;
+            document.getElementById('cap-rev-ms').textContent = `${revMs.toFixed(1).replace('.', ',')} ms`;
+
+            const banner = document.getElementById('cap-status-banner');
+            const rpmEl = document.getElementById('cap-rpm');
+
+            if (dtTicks === 0) {
+                rpmEl.textContent = '0';
+                banner.className = 'p-3.5 rounded-xl border font-mono text-xs bg-slate-900 border-slate-700 text-slate-300';
+                banner.textContent = 'Sem diferença entre capturas (Δt = 0 ticks).';
+            } else if (dtTicks < 450) {
+                rpmEl.textContent = 'IGNORADO';
+                rpmEl.className = 'text-xl sm:text-2xl font-mono font-bold text-rose-400 mt-1';
+                banner.className = 'p-3.5 rounded-xl border font-mono text-xs bg-rose-500/10 border-rose-500/40 text-rose-300';
+                banner.textContent = `⚠ Ruído detetado! Δt = ${dtTicks} ticks (< 450 ticks / ~300 µs) — flanco rejeitado pelo filtro LM393.`;
+            } else {
+                const rpm = Math.round(1500000 / dtUs);
+                rpmEl.textContent = rpm;
+                rpmEl.className = 'text-2xl sm:text-3xl font-mono font-bold text-emerald-300 mt-1';
+
+                if (overflow) {
+                    banner.className = 'p-3.5 rounded-xl border font-mono text-xs bg-cyan-500/10 border-cyan-500/40 text-cyan-300';
+                    banner.textContent = `↻ Overflow tratado automaticamente: (uint16_t)(${tNow} - ${tPrev}) = ${dtTicks} ticks.`;
+                } else if (dtTicks > 45000) {
+                    banner.className = 'p-3.5 rounded-xl border font-mono text-xs bg-amber-500/10 border-amber-500/40 text-amber-300';
+                    banner.textContent = `⏱ Intervalo muito longo (${(dtUs / 1000).toFixed(1)} ms > 30 ms). O Timeout de roda parada atuaria!`;
+                } else {
+                    banner.className = 'p-3.5 rounded-xl border font-mono text-xs bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
+                    banner.textContent = '✓ Captura normal sem overflow.';
+                }
+            }
+        }
+
+        tPrevSlider.addEventListener('input', () => updateCaptureSim(tPrevSlider.value, tNowSlider.value));
+        tNowSlider.addEventListener('input', () => updateCaptureSim(tPrevSlider.value, tNowSlider.value));
+        tPrevNum.addEventListener('input', () => updateCaptureSim(tPrevNum.value, tNowNum.value));
+        tNowNum.addEventListener('input', () => updateCaptureSim(tPrevNum.value, tNowNum.value));
+
+        function simOverflowPreset() { updateCaptureSim(60000, 5000); }
+        function simNormalPreset()   { updateCaptureSim(1000, 16000); }
+        function simNoisePreset()    { updateCaptureSim(1000, 1200); }
+
+        // --- MODO B: COMPARADOR OPÇÃO A vs OPÇÃO B ---
+        const rpmSlider = document.getElementById('rpm-slider');
+
+        function updateRpmComparator(rpm) {
+            rpm = Math.round(Number(rpm));
+            document.getElementById('rpm-real-display').textContent = `${rpm} RPM`;
+
+            if (rpm === 0) {
+                document.getElementById('cmp-dt-us').textContent = '∞ (Parada)';
+                document.getElementById('cmp-dt-ticks').textContent = 'Timeout > 45000 ticks (30 ms)';
+                document.getElementById('cmp-opt-a').textContent = '0 RPM';
+                document.getElementById('cmp-opt-a-info').textContent = '0 pulsos em 20 ms';
+                document.getElementById('cmp-opt-b').textContent = '0 RPM';
+                document.getElementById('cmp-opt-b-info').textContent = 'Forçado a 0 pelo Timeout';
+                return;
+            }
+
+            const dtUs = Math.round(1500000 / rpm);
+            const dtTicks = Math.round((dtUs * 3) / 2);
+
+            // Opção A: quantos pulsos inteiros cabem em 20 ms
+            const pulses20ms = Math.floor(rpm / 75);
+            const optARpm = pulses20ms * 75;
+            const diffA = optARpm - rpm;
+
+            // Opção B: valor reconstituído a partir de ticks inteiros
+            const dtUsReconstructed = Math.floor((dtTicks * 2) / 3);
+            const optBRpm = Math.round(1500000 / dtUsReconstructed);
+            const diffB = optBRpm - rpm;
+
+            document.getElementById('cmp-dt-us').textContent = `${dtUs} µs`;
+            document.getElementById('cmp-dt-ticks').textContent = `${dtTicks} ticks no Timer 1`;
+            document.getElementById('cmp-opt-a').textContent = `${optARpm} RPM`;
+            document.getElementById('cmp-opt-a-info').textContent = `${pulses20ms} pulso(s) (erro: ${diffA >= 0 ? '+' : ''}${diffA} RPM)`;
+            document.getElementById('cmp-opt-b').textContent = `${optBRpm} RPM`;
+            document.getElementById('cmp-opt-b-info').textContent = `Erro de quantização: ${diffB >= 0 ? '+' : ''}${diffB} RPM`;
+        }
+
+        rpmSlider.addEventListener('input', (e) => updateRpmComparator(e.target.value));
+
+        // Inicialização
+        updateCaptureSim(1000, 16000);
+        updateRpmComparator(185);
+    </script>
+    <script src="./js/sidebar.js"></script>
+</body>
+</html>

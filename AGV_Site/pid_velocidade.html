@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controlo de Velocidade PID — AGV LABSI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bgdark: '#0b0f19',
+                        carddark: '#111827',
+                        borderdark: '#1f2937',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(34, 211, 238, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 88% 25%, rgba(52, 211, 153, 0.07) 0%, transparent 45%),
+                linear-gradient(to right, rgba(31, 41, 55, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(31, 41, 55, 0.35) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Sliders customizados */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #1f2937;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 9999px;
+            background: #22d3ee;
+            border: 2px solid #0b0f19;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .range-emerald::-webkit-slider-thumb {
+            background: #34d399;
+            box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
+        }
+        .range-amber::-webkit-slider-thumb {
+            background: #fbbf24;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+        }
+
+        .glow-card {
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glow-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 211, 238, 0.4);
+            box-shadow: 0 12px 30px -12px rgba(34, 211, 238, 0.15);
+        }
+
+        /* Realce de sintaxe C */
+        .c-kw { color: #c084fc; font-weight: 600; }
+        .c-ty { color: #38bdf8; }
+        .c-fn { color: #2dd4bf; }
+        .c-nm { color: #fbbf24; }
+        .c-cm { color: #64748b; font-style: italic; }
+        .c-pp { color: #f472b6; }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+
+    <!-- BARRA DE NAVEGAÇÃO FIXA -->
+    <header class="sticky top-0 z-50 backdrop-blur-md bg-[#0b0f19]/85 border-b border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 shrink-0">
+                <button id="sidebar-open-btn" aria-label="Abrir menu lateral"
+                    class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-cyan-400 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"></path>
+                    </svg>
+                </button>
+
+                <a href="index.html" class="flex items-center gap-2.5 text-slate-100 font-bold text-sm sm:text-base">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center">
+                        <span class="font-mono text-xs text-cyan-400">AGV</span>
+                    </div>
+                    <span class="hidden sm:inline">AGV<span class="text-cyan-400">.LABSI</span></span>
+                </a>
+            </div>
+
+            <nav class="hidden lg:flex items-center gap-6 text-xs sm:text-sm font-medium text-slate-400">
+                <a href="#malha" class="hover:text-cyan-400 transition-colors">Malha Fechada</a>
+                <a href="#matematica" class="hover:text-cyan-400 transition-colors">Matemática</a>
+                <a href="#simulador" class="hover:text-emerald-400 transition-colors">Simulador</a>
+                <a href="#tuning" class="hover:text-amber-400 transition-colors">Tuning</a>
+                <a href="#codigo" class="hover:text-cyan-400 transition-colors">Código</a>
+            </nav>
+
+            <a href="#simulador" class="px-3.5 py-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-semibold font-mono transition-colors shrink-0">
+                Simulador
+            </a>
+        </div>
+    </header>
+
+    <!-- 1. HERO SECTION -->
+    <section class="relative pt-14 pb-16 sm:pt-20 sm:pb-24">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#111827] border border-[#1f2937] text-emerald-400 text-xs font-mono mb-6">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                Malha Interna de Velocidade · pid_velocidade.c / .h
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
+                Controlo de Velocidade PID
+                <span class="block mt-1 bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">
+                    dos Motores DC
+                </span>
+            </h1>
+
+            <p class="mt-6 text-base sm:text-lg text-slate-400 max-w-3xl mx-auto leading-relaxed">
+                Regulação independente em malha fechada para a roda esquerda e direita do AGV, lendo a velocidade real pelos
+                <span class="text-cyan-300 font-medium">encoders óticos (40 PPR no Timer 1)</span> e ajustando dinamicamente o
+                <span class="text-amber-300 font-medium">Fast PWM de 8 bits (Timer 0)</span> no driver <span class="text-slate-200 font-medium">L298N</span>.
+            </p>
+
+            <!-- Badges Técnicas -->
+            <div class="mt-8 flex flex-wrap justify-center gap-2.5">
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-cyan-300">
+                    ATmega328P @ 12 MHz
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-emerald-300">
+                    Encoders Timer 1 (40 PPR)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-sky-300">
+                    PWM Timer 0 (0..255)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-amber-300">
+                    Malha Fechada PI/PID
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-rose-300">
+                    Anti-Windup
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. MALHA ABERTA VS MALHA FECHADA + DIAGRAMA + CASCATA -->
+    <section id="malha" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Fundamento de Controlo</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Malha Aberta vs. Malha Fechada</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Porque é que enviar um valor fixo de PWM (<code>OCR0A = 160</code>, <code>OCR0B = 160</code>) não garante que as duas rodas rodem à mesma velocidade real na pista.
+                </p>
+            </div>
+
+            <!-- Comparação -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
+                <div class="rounded-2xl bg-[#111827] border border-rose-500/30 p-6 sm:p-8 flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 font-mono text-xs font-semibold">
+                            MALHA ABERTA
+                        </span>
+                        <span class="text-xs font-mono text-slate-400">PWM Fixo</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-3">Sem Realimentação (Sem Encoders)</h3>
+                    <ul class="space-y-3 text-sm text-slate-300 flex-1">
+                        <li class="flex items-start gap-3">
+                            <span class="text-rose-400 font-bold mt-0.5">✕</span>
+                            <span><strong class="text-white">Queda de tensão da bateria:</strong> À medida que a bateria descarrega (ex.: de 8,4 V para 7,0 V), o mesmo PWM produz menos RPM.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-rose-400 font-bold mt-0.5">✕</span>
+                            <span><strong class="text-white">Assimetria entre motores DC:</strong> Mesmo dois motores iguais têm atrito interno distinto, fazendo o AGV desviar em linha reta.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-rose-400 font-bold mt-0.5">✕</span>
+                            <span><strong class="text-white">Rampas e atrito da pista:</strong> Qualquer aumento de carga abranda o robô sem que o microcontrolador dê conta.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="rounded-2xl bg-[#111827] border border-emerald-500/40 p-6 sm:p-8 flex flex-col shadow-lg shadow-emerald-950/20">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-semibold">
+                            MALHA FECHADA
+                        </span>
+                        <span class="text-xs font-mono text-emerald-400">PI / PID + Timer 1</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-3">Com Realimentação dos Encoders</h3>
+                    <ul class="space-y-3 text-sm text-slate-300 flex-1">
+                        <li class="flex items-start gap-3">
+                            <span class="text-emerald-400 font-bold mt-0.5">✓</span>
+                            <span><strong class="text-white">Velocidade constante:</strong> Se a bateria cair ou aparecer uma rampa, o PID aumenta automaticamente o PWM para manter o RPM alvo.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-emerald-400 font-bold mt-0.5">✓</span>
+                            <span><strong class="text-white">Simetria garantida:</strong> Cada roda tem a sua própria instância <code class="text-cyan-300">PID_Vel</code>, anulando diferenças mecânicas entre os motores.</span>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <span class="text-emerald-400 font-bold mt-0.5">✓</span>
+                            <span><strong class="text-white">Resposta suave e previsível:</strong> Essencial para o PID de direção conseguir atuar com consistência em qualquer nível de bateria.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Diagrama em Blocos -->
+            <div class="rounded-2xl bg-[#111827] border border-[#1f2937] p-6 sm:p-8 mb-6">
+                <h3 class="text-sm font-mono uppercase tracking-wider text-cyan-400 mb-6">Diagrama de Blocos — Malha de Velocidade (por Roda)</h3>
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
+                    <div class="p-4 rounded-xl bg-slate-950 border border-cyan-500/40 text-center">
+                        <div class="text-[10px] font-mono text-cyan-400 uppercase mb-1">Referência</div>
+                        <div class="font-bold text-white text-sm">Setpoint RPM</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">rpm_alvo</div>
+                    </div>
+
+                    <div class="relative p-4 rounded-xl bg-slate-950 border border-amber-500/40 text-center">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-cyan-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-amber-400 uppercase mb-1">Somador / Erro</div>
+                        <div class="font-bold text-white text-sm">e[k] = r − y</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">alvo − medido</div>
+                    </div>
+
+                    <div class="relative p-4 rounded-xl bg-emerald-950/30 border border-emerald-400/60 text-center">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-amber-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-emerald-300 uppercase mb-1">Controlador</div>
+                        <div class="font-bold text-white text-sm">PID Velocidade</div>
+                        <div class="text-[11px] font-mono text-emerald-300 mt-1">P + I + D (0..255)</div>
+                    </div>
+
+                    <div class="relative p-4 rounded-xl bg-slate-950 border border-sky-500/40 text-center">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-emerald-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-sky-400 uppercase mb-1">Atuador</div>
+                        <div class="font-bold text-white text-sm">L298N + Motor</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">Fast PWM Timer 0</div>
+                    </div>
+
+                    <div class="relative p-4 rounded-xl bg-slate-950 border border-cyan-500/40 text-center">
+                        <div class="hidden md:block absolute -left-3.5 top-1/2 -translate-y-1/2 text-sky-400 font-bold">→</div>
+                        <div class="text-[10px] font-mono text-cyan-400 uppercase mb-1">Realimentação</div>
+                        <div class="font-bold text-white text-sm">Encoder Ótico</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-1">Timer 1 (40 PPR)</div>
+                    </div>
+                </div>
+                <div class="mt-5 pt-4 border-t border-dashed border-[#1f2937] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono text-slate-400">
+                    <span class="text-cyan-300">↖ Realimentação negativa (−):</span>
+                    <span class="px-3 py-1 rounded-full bg-slate-950 border border-[#1f2937] text-slate-200">
+                        rpm_medido regressa ao Somador a cada ciclo Δt
+                    </span>
+                    <span class="text-emerald-300">PWM atualizado em OCR0A / OCR0B</span>
+                </div>
+            </div>
+
+            <!-- Arquitetura em Cascata -->
+            <div class="rounded-2xl bg-slate-950/70 border border-cyan-500/30 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                    <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Integração no AGV · Controlo em Cascata</span>
+                    <h3 class="text-lg font-bold text-white mt-1">Como se liga ao PID de Direção (<code class="text-cyan-300">pid.html</code>)</h3>
+                    <p class="text-sm text-slate-400 mt-1.5 max-w-3xl">
+                        O <strong class="text-slate-200">PID de Direção</strong> (malha externa, mais lenta) lê os 3 sensores CNY70 e gera uma correção diferencial <code class="text-amber-300">delta_rpm</code>. Essa correção altera o <strong class="text-emerald-300">Setpoint em RPM</strong> de cada roda (<code class="text-slate-200">rpm_alvo_esq = rpm_base + delta_rpm</code> e <code class="text-slate-200">rpm_alvo_dir = rpm_base - delta_rpm</code>). A seguir, as duas malhas internas de velocidade asseguram que cada motor cumpre exatamente esse RPM.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. MATEMÁTICA EM TEMPO DISCRETO -->
+    <section id="matematica" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Equações em Tempo Discreto</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Matemática do PID de Velocidade</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Executado periodicamente com base de tempo fixa <code class="text-cyan-300">dt</code> (definida pelas flags do Timer 2, por exemplo <code class="text-cyan-300">dt = 0.02 s</code>).
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div class="glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-6">
+                    <span class="text-xs font-mono text-cyan-400 uppercase">1. Erro Instantâneo</span>
+                    <div class="mt-3 p-3.5 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-sm text-white font-bold">
+                        e[k] = rpm_alvo - rpm_medido
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">
+                        Positivo se a roda está mais lenta do que o desejado (precisa de mais PWM); negativo se está mais rápida.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-6">
+                    <span class="text-xs font-mono text-cyan-400 uppercase">2. Ação Proporcional</span>
+                    <div class="mt-3 p-3.5 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-sm text-cyan-300 font-bold">
+                        P[k] = Kp * e[k]
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">
+                        Reage de imediato ao erro atual. Sozinha (<code class="text-slate-200">Ki = 0</code>), deixa sempre um <strong class="text-amber-300">erro estacionário</strong> (porque se <code class="text-slate-200">e = 0</code>, <code class="text-slate-200">P = 0</code> e o motor para).
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-6">
+                    <span class="text-xs font-mono text-amber-400 uppercase">3. Ação Integral (Anti-Windup)</span>
+                    <div class="mt-3 p-3.5 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-xs sm:text-sm text-amber-300 font-bold">
+                        I[k] = I[k-1] + Ki * e[k] * dt
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">
+                        Acumula o erro ao longo do tempo e elimina o erro estacionário. O valor é limitado (<em>clamp</em>) para evitar <strong class="text-amber-300">windup</strong> quando o motor satura a 255 PWM ou está travado.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-6 lg:col-span-2">
+                    <span class="text-xs font-mono text-emerald-400 uppercase">4. Ação Derivativa (Porque usar PI ou Kd baixo?)</span>
+                    <div class="mt-3 p-3.5 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-sm text-emerald-300 font-bold">
+                        D[k] = Kd * (e[k] - e[k-1]) / dt
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-3 leading-relaxed">
+                        Em controlo de velocidade de motores DC com encoders de disco (40 PPR), a leitura de <code class="text-slate-200">rpm_medido</code> pode apresentar pequenas variações entre ranhuras e ruído de quantização. Como a derivada amplifica variações bruscas dividindo por um <code class="text-slate-200">dt</code> pequeno, na prática usa-se um controlador <strong class="text-emerald-300">PI (Kd = 0)</strong> ou um <code class="text-slate-200">Kd</code> muito reduzido para evitar que o sinal PWM oscile de forma ruidosa.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-sky-500/40 p-6">
+                    <span class="text-xs font-mono text-sky-400 uppercase">5. Saída Saturada (8 bits)</span>
+                    <div class="mt-3 p-3.5 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-sm text-sky-300 font-bold">
+                        u[k] = clamp(P + I + D, 0, 255)
+                    </div>
+                    <p class="text-xs text-slate-400 mt-3 leading-relaxed">
+                        Garante que o valor escrito nos registos <code class="text-slate-200">OCR0A</code> / <code class="text-slate-200">OCR0B</code> do Timer 0 está sempre dentro do intervalo válido de 8 bits.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. SIMULADOR INTERATIVO EM TEMPO REAL -->
+    <section id="simulador" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-8 gap-4">
+                <div>
+                    <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Modelo de 1.ª Ordem + Zona Morta</span>
+                    <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Simulador Interativo de Velocidade</h2>
+                    <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                        Testa o comportamento do motor DC real com zona morta (<em>stiction</em>), tensão de bateria e perturbações de rampa/carga.
+                    </p>
+                </div>
+
+                <!-- Presets -->
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="applyPreset(180, 0.9, 0.0, 0.0)" class="px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-mono font-semibold transition-colors">
+                        Só P (Erro Estacionário)
+                    </button>
+                    <button onclick="applyPreset(180, 0.85, 2.2, 0.0)" class="px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-semibold transition-colors">
+                        PI Estável (Recomendado)
+                    </button>
+                    <button onclick="applyPreset(180, 2.4, 5.5, 0.0)" class="px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-mono font-semibold transition-colors">
+                        Agressivo (Oscilação)
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Gráfico em Tempo Real -->
+                <div class="lg:col-span-8 flex flex-col gap-4">
+                    <div class="rounded-2xl bg-[#111827] border border-[#1f2937] overflow-hidden shadow-2xl">
+                        <div class="px-4 py-3 bg-slate-950/80 border-b border-[#1f2937] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                            <div class="flex flex-wrap items-center gap-4">
+                                <span class="flex items-center gap-1.5 text-cyan-300">
+                                    <span class="w-4 border-t-2 border-dashed border-cyan-400"></span> Setpoint RPM
+                                </span>
+                                <span class="flex items-center gap-1.5 text-emerald-300">
+                                    <span class="w-3 h-0.5 bg-emerald-400"></span> RPM Medido
+                                </span>
+                                <span class="flex items-center gap-1.5 text-amber-300">
+                                    <span class="w-3 h-0.5 bg-amber-400"></span> PWM (0..255)
+                                </span>
+                            </div>
+                            <span id="load-indicator" class="px-2 py-0.5 rounded bg-slate-900 border border-[#1f2937] text-slate-400">
+                                Carga: Normal
+                            </span>
+                        </div>
+                        <div class="w-full h-72 sm:h-80 bg-slate-950 relative" id="sim-container">
+                            <canvas id="vel-canvas" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Botões de Ação da Simulação -->
+                    <div class="flex flex-wrap gap-3">
+                        <button id="btn-disturb" onclick="triggerDisturbance()" class="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs sm:text-sm font-mono font-semibold transition-colors">
+                            ⚡ Aplicar Perturbação (Rampa/Carga)
+                        </button>
+                        <button id="btn-pause" onclick="togglePause()" class="px-4 py-2.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-[#1f2937] text-slate-200 text-xs sm:text-sm font-mono font-semibold transition-colors">
+                            ⏸ Pausar
+                        </button>
+                        <button onclick="resetSim()" class="px-4 py-2.5 rounded-xl bg-[#111827] hover:bg-slate-800 border border-[#1f2937] text-slate-200 text-xs sm:text-sm font-mono font-semibold transition-colors">
+                            ↺ Reiniciar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controlos & Telemetria -->
+                <div class="lg:col-span-4 flex flex-col gap-4">
+                    <div class="rounded-2xl bg-[#111827] border border-[#1f2937] p-5 space-y-5">
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Parâmetros do Controlador</h3>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="sp-slider" class="text-cyan-300 font-semibold">Setpoint (RPM Alvo)</label>
+                                <span id="sp-val" class="text-white">180 RPM</span>
+                            </div>
+                            <input id="sp-slider" type="range" min="0" max="300" step="5" value="180" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="kp-slider" class="text-emerald-300 font-semibold">Kp (Proporcional)</label>
+                                <span id="kp-val" class="text-white">0.85</span>
+                            </div>
+                            <input id="kp-slider" type="range" min="0" max="3.5" step="0.05" value="0.85" class="w-full range-emerald">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="ki-slider" class="text-amber-300 font-semibold">Ki (Integral)</label>
+                                <span id="ki-val" class="text-white">2.20</span>
+                            </div>
+                            <input id="ki-slider" type="range" min="0" max="8.0" step="0.1" value="2.2" class="w-full range-amber">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <label for="kd-slider" class="text-sky-300 font-semibold">Kd (Derivativo)</label>
+                                <span id="kd-val" class="text-white">0.00</span>
+                            </div>
+                            <input id="kd-slider" type="range" min="0" max="0.20" step="0.005" value="0.0" class="w-full">
+                        </div>
+                    </div>
+
+                    <!-- Painel Numérico -->
+                    <div class="rounded-2xl bg-[#111827] border border-[#1f2937] p-5 grid grid-cols-2 gap-3 font-mono">
+                        <div class="p-3 rounded-xl bg-slate-950 border border-[#1f2937]">
+                            <div class="text-[10px] text-cyan-400 uppercase">RPM Alvo</div>
+                            <div id="tel-sp" class="text-xl font-bold text-cyan-300 mt-0.5">180</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-950 border border-[#1f2937]">
+                            <div class="text-[10px] text-emerald-400 uppercase">RPM Atual</div>
+                            <div id="tel-rpm" class="text-xl font-bold text-emerald-300 mt-0.5">0</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-950 border border-[#1f2937]">
+                            <div class="text-[10px] text-slate-400 uppercase">Erro e[k]</div>
+                            <div id="tel-err" class="text-xl font-bold text-white mt-0.5">180</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-950 border border-amber-500/30">
+                            <div class="text-[10px] text-amber-400 uppercase">PWM OCR0x</div>
+                            <div id="tel-pwm" class="text-xl font-bold text-amber-300 mt-0.5">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. GUIA DE AFINAÇÃO PRÁTICA (TUNING) -->
+    <section id="tuning" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-amber-400">Defesa Oral de LABSI</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Guia de Afinação Prática (Tuning)</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Roteiro simples para afinar os ganhos na bancada (rodas no ar primeiro, depois na pista) e responder com segurança ao júri.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-5">
+                    <div class="text-xs font-mono text-cyan-400 mb-2">PASSO 01</div>
+                    <h3 class="font-bold text-white text-base mb-2">Começar com Ki = 0, Kd = 0</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Define um setpoint constante (ex.: 150 RPM) e aumenta apenas <code class="text-emerald-300">Kp</code> até o motor acelerar rapidamente sem entrar em oscilação contínua.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-5">
+                    <div class="text-xs font-mono text-amber-400 mb-2">PASSO 02</div>
+                    <h3 class="font-bold text-white text-base mb-2">Introduzir Ki gradualmente</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Aumenta <code class="text-amber-300">Ki</code> aos poucos até o erro estacionário desaparecer por completo (RPM medido coincide com o setpoint mesmo com carga na roda).
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-5">
+                    <div class="text-xs font-mono text-emerald-400 mb-2">PASSO 03</div>
+                    <h3 class="font-bold text-white text-base mb-2">Testar perturbações</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Trava ligeiramente a roda com o dedo ou passa numa rampa: o controlador deve subir o PWM para recuperar os RPM e voltar a estabilizar sem overshoot excessivo.
+                    </p>
+                </div>
+
+                <div class="glow-card rounded-2xl bg-[#111827] border border-rose-500/30 p-5">
+                    <div class="text-xs font-mono text-rose-400 mb-2">DEFESA ORAL</div>
+                    <h3 class="font-bold text-white text-base mb-2">Como explicar Anti-Windup</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        “Se o motor já está a 255 PWM ou preso num obstáculo, a integral continuaria a crescer sem limite. Ao limitar <code class="text-slate-200">I</code> (<em>clamp</em>), evitamos um pico violento quando o motor liberta.”
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. CÓDIGO C MODULAR -->
+    <section id="codigo" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Implementação AVR-GCC</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Código C: <code class="text-cyan-300">pid_velocidade.h</code> &amp; <code class="text-emerald-300">pid_velocidade.c</code></h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Utiliza uma <code class="text-slate-200">struct PID_Vel</code> reutilizável, permitindo instanciar controladores independentes para a roda esquerda (<code class="text-cyan-300">pid_esq</code>) e direita (<code class="text-emerald-300">pid_dir</code>).
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- pid_velocidade.h -->
+                <div class="rounded-2xl bg-slate-950 border border-[#1f2937] overflow-hidden flex flex-col">
+                    <div class="px-4 py-2.5 bg-[#111827] border-b border-[#1f2937] flex items-center justify-between">
+                        <span class="font-mono text-xs font-semibold text-cyan-300">pid_velocidade.h</span>
+                        <button onclick="copyCode('code-vel-h', this)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors">
+                            Copiar
+                        </button>
+                    </div>
+                    <pre id="code-vel-h" class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200 flex-1"><code><span class="c-pp">#ifndef PID_VELOCIDADE_H_</span>
+<span class="c-pp">#define PID_VELOCIDADE_H_</span>
+
+<span class="c-pp">#include &lt;stdint.h&gt;</span>
+
+<span class="c-cm">// Estrutura independente por roda (esquerda / direita)</span>
+<span class="c-kw">typedef struct</span> {
+    <span class="c-ty">float</span> kp;
+    <span class="c-ty">float</span> ki;
+    <span class="c-ty">float</span> kd;
+    <span class="c-ty">float</span> integral;
+    <span class="c-ty">float</span> erro_ant;
+    <span class="c-ty">float</span> i_max;      <span class="c-cm">// Limite Anti-Windup</span>
+} <span class="c-ty">PID_Vel</span>;
+
+<span class="c-ty">void</span>    <span class="c-fn">pid_vel_init</span>(<span class="c-ty">PID_Vel</span> *pid, <span class="c-ty">float</span> kp, <span class="c-ty">float</span> ki, <span class="c-ty">float</span> kd, <span class="c-ty">float</span> i_max);
+<span class="c-ty">void</span>    <span class="c-fn">pid_vel_reset</span>(<span class="c-ty">PID_Vel</span> *pid);
+<span class="c-ty">uint8_t</span> <span class="c-fn">pid_vel_atualiza</span>(<span class="c-ty">PID_Vel</span> *pid, <span class="c-ty">float</span> rpm_alvo, <span class="c-ty">float</span> rpm_medido, <span class="c-ty">float</span> dt_s);
+
+<span class="c-pp">#endif</span></code></pre>
+                </div>
+
+                <!-- pid_velocidade.c -->
+                <div class="rounded-2xl bg-slate-950 border border-[#1f2937] overflow-hidden flex flex-col">
+                    <div class="px-4 py-2.5 bg-[#111827] border-b border-[#1f2937] flex items-center justify-between">
+                        <span class="font-mono text-xs font-semibold text-emerald-300">pid_velocidade.c</span>
+                        <button onclick="copyCode('code-vel-c', this)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors">
+                            Copiar
+                        </button>
+                    </div>
+                    <pre id="code-vel-c" class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200 flex-1"><code><span class="c-pp">#include "pid_velocidade.h"</span>
+
+<span class="c-ty">void</span> <span class="c-fn">pid_vel_init</span>(<span class="c-ty">PID_Vel</span> *pid, <span class="c-ty">float</span> kp, <span class="c-ty">float</span> ki, <span class="c-ty">float</span> kd, <span class="c-ty">float</span> i_max) {
+    pid-&gt;kp = kp;
+    pid-&gt;ki = ki;
+    pid-&gt;kd = kd;
+    pid-&gt;i_max = i_max;
+    <span class="c-fn">pid_vel_reset</span>(pid);
+}
+
+<span class="c-ty">void</span> <span class="c-fn">pid_vel_reset</span>(<span class="c-ty">PID_Vel</span> *pid) {
+    pid-&gt;integral = <span class="c-nm">0.0f</span>;
+    pid-&gt;erro_ant = <span class="c-nm">0.0f</span>;
+}
+
+<span class="c-ty">uint8_t</span> <span class="c-fn">pid_vel_atualiza</span>(<span class="c-ty">PID_Vel</span> *pid, <span class="c-ty">float</span> rpm_alvo, <span class="c-ty">float</span> rpm_medido, <span class="c-ty">float</span> dt_s) {
+    <span class="c-cm">// 1. Se alvo for zero, desliga e limpa integral</span>
+    <span class="c-kw">if</span> (rpm_alvo &lt;= <span class="c-nm">0.0f</span>) {
+        <span class="c-fn">pid_vel_reset</span>(pid);
+        <span class="c-kw">return</span> <span class="c-nm">0</span>;
+    }
+
+    <span class="c-cm">// 2. Erro instantâneo</span>
+    <span class="c-ty">float</span> erro = rpm_alvo - rpm_medido;
+
+    <span class="c-cm">// 3. Termo Integral com Anti-Windup (clamp)</span>
+    pid-&gt;integral += pid-&gt;ki * erro * dt_s;
+    <span class="c-kw">if</span> (pid-&gt;integral &gt;  pid-&gt;i_max) pid-&gt;integral =  pid-&gt;i_max;
+    <span class="c-kw">if</span> (pid-&gt;integral &lt; -pid-&gt;i_max) pid-&gt;integral = -pid-&gt;i_max;
+
+    <span class="c-cm">// 4. Termo Derivativo (usar Kd = 0 para PI puro)</span>
+    <span class="c-ty">float</span> deriv = (erro - pid-&gt;erro_ant) / dt_s;
+    pid-&gt;erro_ant = erro;
+
+    <span class="c-cm">// 5. Soma e saturação para Fast PWM de 8 bits (0..255)</span>
+    <span class="c-ty">float</span> u = (pid-&gt;kp * erro) + pid-&gt;integral + (pid-&gt;kd * deriv);
+    <span class="c-kw">if</span> (u &lt; <span class="c-nm">0.0f</span>)   u = <span class="c-nm">0.0f</span>;
+    <span class="c-kw">if</span> (u &gt; <span class="c-nm">255.0f</span>) u = <span class="c-nm">255.0f</span>;
+
+    <span class="c-kw">return</span> (<span class="c-ty">uint8_t</span>)u;
+}</code></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="border-t border-[#1f2937] py-8 bg-slate-950/60">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-500">
+            <div>AGV Seguidor de Linha · Projeto LABSI (ATmega328P @ 12 MHz)</div>
+            <div class="flex flex-wrap gap-4">
+                <a href="index.html" class="hover:text-cyan-400 transition-colors">Início</a>
+                <a href="encoders.html" class="hover:text-cyan-400 transition-colors">Encoders</a>
+                <a href="motores.html" class="hover:text-cyan-400 transition-colors">Motores</a>
+                <a href="pid.html" class="hover:text-cyan-400 transition-colors">PID Direção</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Lógica do Simulador & Utilitários -->
+    <script>
+        // --- Copiar código (seguro em iFrames) ---
+        function copyCode(id, btn) {
+            const text = document.getElementById(id).innerText;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                const old = btn.textContent;
+                btn.textContent = 'Copiado ✓';
+                btn.classList.add('text-emerald-300', 'border-emerald-500/40');
+                setTimeout(() => {
+                    btn.textContent = old;
+                    btn.classList.remove('text-emerald-300', 'border-emerald-500/40');
+                }, 1500);
+            } catch (e) {
+                btn.textContent = 'Erro';
+            }
+            document.body.removeChild(ta);
+        }
+
+        // --- Simulador de Velocidade PID (Motor DC 1.ª Ordem) ---
+        const canvas = document.getElementById('vel-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const spSlider = document.getElementById('sp-slider');
+        const kpSlider = document.getElementById('kp-slider');
+        const kiSlider = document.getElementById('ki-slider');
+        const kdSlider = document.getElementById('kd-slider');
+
+        let setpoint = 180;
+        let kp = 0.85, ki = 2.2, kd = 0.0;
+        let rpm = 0;
+        let pwm = 0;
+        let integral = 0;
+        let prevErr = 0;
+        let paused = false;
+        let loadTimer = 0;
+
+        const HISTORY_LEN = 220;
+        let spHist = new Array(HISTORY_LEN).fill(180);
+        let rpmHist = new Array(HISTORY_LEN).fill(0);
+        let pwmHist = new Array(HISTORY_LEN).fill(0);
+
+        function syncLabels() {
+            document.getElementById('sp-val').textContent = `${setpoint} RPM`;
+            document.getElementById('kp-val').textContent = kp.toFixed(2);
+            document.getElementById('ki-val').textContent = ki.toFixed(2);
+            document.getElementById('kd-val').textContent = kd.toFixed(3);
+        }
+
+        spSlider.addEventListener('input', e => { setpoint = parseFloat(e.target.value); syncLabels(); });
+        kpSlider.addEventListener('input', e => { kp = parseFloat(e.target.value); syncLabels(); });
+        kiSlider.addEventListener('input', e => { ki = parseFloat(e.target.value); syncLabels(); });
+        kdSlider.addEventListener('input', e => { kd = parseFloat(e.target.value); syncLabels(); });
+
+        function applyPreset(sp, p, i, d) {
+            setpoint = sp; kp = p; ki = i; kd = d;
+            spSlider.value = sp; kpSlider.value = p; kiSlider.value = i; kdSlider.value = d;
+            syncLabels();
+            resetSim();
+        }
+
+        function triggerDisturbance() {
+            loadTimer = 90; // ~1.8 s de rampa/carga extra
+        }
+
+        function togglePause() {
+            paused = !paused;
+            document.getElementById('btn-pause').textContent = paused ? '▶ Retomar' : '⏸ Pausar';
+        }
+
+        function resetSim() {
+            rpm = 0;
+            pwm = 0;
+            integral = 0;
+            prevErr = 0;
+            loadTimer = 0;
+            spHist.fill(setpoint);
+            rpmHist.fill(0);
+            pwmHist.fill(0);
+        }
+
+        function resizeCanvas() {
+            const container = document.getElementById('sim-container');
+            canvas.width = container.clientWidth || 700;
+            canvas.height = container.clientHeight || 300;
+        }
+
+        function stepPhysics() {
+            const dt = 0.02; // 20 ms (Timer 2)
+
+            if (!paused) {
+                // Controlador PID com Anti-Windup
+                const err = setpoint - rpm;
+                if (setpoint <= 0) {
+                    integral = 0;
+                    prevErr = 0;
+                    pwm = 0;
+                } else {
+                    integral += ki * err * dt;
+                    if (integral > 220) integral = 220;
+                    if (integral < -220) integral = -220;
+
+                    const deriv = (err - prevErr) / dt;
+                    prevErr = err;
+
+                    let u = (kp * err) + integral + (kd * deriv);
+                    if (u < 0) u = 0;
+                    if (u > 255) u = 255;
+                    pwm = u;
+                }
+
+                // Modelo físico de motor DC 1.ª ordem com zona morta (stiction) e carga
+                const stiction = 28; // PWM mínimo para vencer atrito estático
+                const loadDrop = loadTimer > 0 ? 55 : 0; // queda de RPM simulando rampa/carga
+                if (loadTimer > 0) loadTimer--;
+
+                const effPwm = Math.max(0, pwm - stiction);
+                const maxRpm = 310; // a bateria nominal (~7.4V após queda L298N)
+                const targetMotorRpm = Math.max(0, (effPwm / (255 - stiction)) * maxRpm - loadDrop);
+
+                const tau = 0.16; // constante de tempo mecânica (s)
+                rpm += ((targetMotorRpm - rpm) / tau) * dt;
+                if (rpm < 0) rpm = 0;
+
+                // Atualizar histórico
+                spHist.push(setpoint); spHist.shift();
+                rpmHist.push(rpm); rpmHist.shift();
+                pwmHist.push(pwm); pwmHist.shift();
+
+                // Telemetria
+                document.getElementById('tel-sp').textContent = Math.round(setpoint);
+                document.getElementById('tel-rpm').textContent = Math.round(rpm);
+                document.getElementById('tel-err').textContent = Math.round(err);
+                document.getElementById('tel-pwm').textContent = Math.round(pwm);
+
+                const loadEl = document.getElementById('load-indicator');
+                if (loadTimer > 0) {
+                    loadEl.textContent = '⚠ Carga: Rampa/Atrito';
+                    loadEl.className = 'px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300';
+                } else {
+                    loadEl.textContent = 'Carga: Normal';
+                    loadEl.className = 'px-2 py-0.5 rounded bg-slate-900 border border-[#1f2937] text-slate-400';
+                }
+            }
+
+            drawGraph();
+            requestAnimationFrame(stepPhysics);
+        }
+
+        function drawGraph() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const padL = 42, padR = 42, padT = 18, padB = 22;
+            const pw = w - padL - padR;
+            const ph = h - padT - padB;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Grelha horizontal (0..320 RPM)
+            ctx.font = '10px JetBrains Mono, monospace';
+            ctx.lineWidth = 1;
+            const rpmSteps = [0, 80, 160, 240, 320];
+            rpmSteps.forEach(val => {
+                const y = padT + ph - (val / 320) * ph;
+                ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(w - padR, y);
+                ctx.stroke();
+
+                ctx.fillStyle = '#64748b';
+                ctx.textAlign = 'right';
+                ctx.fillText(val, padL - 6, y + 3);
+            });
+
+            // Escala direita (PWM 0..255)
+            [0, 128, 255].forEach(val => {
+                const y = padT + ph - (val / 255) * ph;
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
+                ctx.textAlign = 'left';
+                ctx.fillText(val, w - padR + 6, y + 3);
+            });
+
+            // Linha PWM (âmbar)
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            for (let i = 0; i < HISTORY_LEN; i++) {
+                const x = padL + (i / (HISTORY_LEN - 1)) * pw;
+                const y = padT + ph - (pwmHist[i] / 255) * ph;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Linha Setpoint RPM (ciano tracejado)
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([6, 5]);
+            ctx.beginPath();
+            for (let i = 0; i < HISTORY_LEN; i++) {
+                const x = padL + (i / (HISTORY_LEN - 1)) * pw;
+                const y = padT + ph - (spHist[i] / 320) * ph;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Linha RPM Medido (esmeralda)
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let i = 0; i < HISTORY_LEN; i++) {
+                const x = padL + (i / (HISTORY_LEN - 1)) * pw;
+                const y = padT + ph - (rpmHist[i] / 320) * ph;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            resizeCanvas();
+            syncLabels();
+            requestAnimationFrame(stepPhysics);
+        };
+    </script>
+    <script src="./js/sidebar.js"></script>
+</body>
+</html>

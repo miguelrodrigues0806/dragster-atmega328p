@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motores DC &amp; Driver L298N — AGV LABSI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bgdark: '#0b0f19',
+                        carddark: '#111827',
+                        borderdark: '#1f2937',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(34, 211, 238, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 88% 28%, rgba(52, 211, 153, 0.07) 0%, transparent 45%),
+                linear-gradient(to right, rgba(31, 41, 55, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(31, 41, 55, 0.35) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Sliders estilizados */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #1f2937;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 9999px;
+            background: #22d3ee;
+            border: 2px solid #0b0f19;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .range-emerald::-webkit-slider-thumb {
+            background: #34d399;
+            box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
+        }
+
+        .glow-card {
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .glow-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 211, 238, 0.4);
+            box-shadow: 0 12px 30px -12px rgba(34, 211, 238, 0.15);
+        }
+
+        /* Realce de sintaxe C */
+        .c-kw { color: #c084fc; font-weight: 600; }
+        .c-ty { color: #38bdf8; }
+        .c-fn { color: #2dd4bf; }
+        .c-nm { color: #fbbf24; }
+        .c-cm { color: #64748b; font-style: italic; }
+        .c-pp { color: #f472b6; }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+
+    <!-- BARRA DE NAVEGAÇÃO FIXA -->
+    <header class="sticky top-0 z-50 backdrop-blur-md bg-[#0b0f19]/85 border-b border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 shrink-0">
+                <button id="sidebar-open-btn" aria-label="Abrir menu lateral"
+                    class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-cyan-400 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"></path>
+                    </svg>
+                </button>
+
+                <a href="index.html" class="flex items-center gap-2.5 text-slate-100 font-bold text-sm sm:text-base">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center">
+                        <span class="font-mono text-xs text-cyan-400">AGV</span>
+                    </div>
+                    <span class="hidden sm:inline">AGV<span class="text-cyan-400">.LABSI</span></span>
+                </a>
+            </div>
+
+            <nav class="hidden lg:flex items-center gap-6 text-xs sm:text-sm font-medium text-slate-400">
+                <a href="#l298n" class="hover:text-cyan-400 transition-colors">Driver L298N</a>
+                <a href="#matematica" class="hover:text-cyan-400 transition-colors">Matemática PWM</a>
+                <a href="#simulador" class="hover:text-emerald-400 transition-colors">Simulador</a>
+                <a href="#codigo" class="hover:text-cyan-400 transition-colors">Código</a>
+            </nav>
+
+            <a href="#simulador" class="px-3.5 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold font-mono transition-colors shrink-0">
+                Simulador PWM
+            </a>
+        </div>
+    </header>
+
+    <!-- 1. HERO SECTION -->
+    <section class="relative pt-14 pb-16 sm:pt-20 sm:pb-24">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#111827] border border-[#1f2937] text-cyan-400 text-xs font-mono mb-6">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
+                Atuação de Potência · motores.c / motores.h
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
+                Motores DC &amp; Driver
+                <span class="block mt-1 bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">
+                    L298N
+                </span>
+            </h1>
+
+            <p class="mt-6 text-base sm:text-lg text-slate-400 max-w-3xl mx-auto leading-relaxed">
+                Controlo independente de velocidade através de <span class="text-cyan-300 font-medium">Fast PWM de 8 bits no Timer 0</span>
+                (<code class="text-slate-200">OCR0A</code> e <code class="text-slate-200">OCR0B</code>) e gestão de sentido e travagem via
+                <span class="text-emerald-300 font-medium">Ponte H Dupla L298N</span> no <span class="text-slate-200 font-medium">ATmega328P @ 12 MHz</span>.
+            </p>
+
+            <!-- Badges Técnicas -->
+            <div class="mt-8 flex flex-wrap justify-center gap-2.5">
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-cyan-300">
+                    Timer 0 · Fast PWM (8 bits)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-emerald-300">
+                    PD5 (OC0B) / PD6 (OC0A)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-amber-300">
+                    PB0, PB2, PB4, PB5 (IN1..IN4)
+                </span>
+                <span class="px-3.5 py-1.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs sm:text-sm font-mono text-sky-300">
+                    Queda L298N ~1,4–2,0 V
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. DRIVER L298N (PONTE H DUPLA) -->
+    <section id="l298n" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Lógica de Direção</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Driver L298N (Ponte H Dupla)</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Cada ponte H controla o sentido da corrente num motor DC através de dois pinos digitais (<code class="text-slate-200">IN1/IN2</code> ou <code class="text-slate-200">IN3/IN4</code>), enquanto o pino <code class="text-cyan-300">ENA/ENB</code> modula a tensão média via PWM.
+                </p>
+            </div>
+
+            <!-- Tabela dos 4 modos lógicos -->
+            <div class="rounded-2xl bg-[#111827] border border-[#1f2937] overflow-hidden shadow-2xl mb-6">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-[#1f2937] bg-slate-950/70 text-xs font-mono uppercase text-slate-400">
+                                <th class="py-4 px-5">Modo Lógico</th>
+                                <th class="py-4 px-5">ENA / ENB (PWM)</th>
+                                <th class="py-4 px-5">IN1 / IN3</th>
+                                <th class="py-4 px-5">IN2 / IN4</th>
+                                <th class="py-4 px-5">Efeito Físico no Motor</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#1f2937] text-sm">
+                            <tr class="hover:bg-slate-800/40 transition-colors">
+                                <td class="py-4 px-5 font-semibold text-emerald-300">Frente</td>
+                                <td class="py-4 px-5 font-mono text-xs text-cyan-300">PWM (1..255)</td>
+                                <td class="py-4 px-5 font-mono text-emerald-400 font-bold">HIGH (1)</td>
+                                <td class="py-4 px-5 font-mono text-slate-400">LOW (0)</td>
+                                <td class="py-4 px-5 text-slate-300">Corrente no sentido direto; velocidade proporcional ao <em>duty cycle</em>.</td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/40 transition-colors">
+                                <td class="py-4 px-5 font-semibold text-sky-300">Trás</td>
+                                <td class="py-4 px-5 font-mono text-xs text-cyan-300">PWM (1..255)</td>
+                                <td class="py-4 px-5 font-mono text-slate-400">LOW (0)</td>
+                                <td class="py-4 px-5 font-mono text-sky-400 font-bold">HIGH (1)</td>
+                                <td class="py-4 px-5 text-slate-300">Inversão de polaridade; motor gira no sentido oposto.</td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/40 transition-colors">
+                                <td class="py-4 px-5 font-semibold text-amber-300">Travagem Ativa</td>
+                                <td class="py-4 px-5 font-mono text-xs text-amber-300">HIGH (255)</td>
+                                <td class="py-4 px-5 font-mono text-amber-400 font-bold">HIGH (1)</td>
+                                <td class="py-4 px-5 font-mono text-amber-400 font-bold">HIGH (1)</td>
+                                <td class="py-4 px-5 text-slate-300">Curto-circuito dinâmico aos terminais do motor; paragem rápida (útil em obstáculos no sonar).</td>
+                            </tr>
+                            <tr class="hover:bg-slate-800/40 transition-colors">
+                                <td class="py-4 px-5 font-semibold text-slate-300">Paragem Livre (Coast)</td>
+                                <td class="py-4 px-5 font-mono text-xs text-slate-400">LOW (0) / X</td>
+                                <td class="py-4 px-5 font-mono text-slate-400">LOW (0)</td>
+                                <td class="py-4 px-5 font-mono text-slate-400">LOW (0)</td>
+                                <td class="py-4 px-5 text-slate-300">Terminais em alta impedância; roda abranda suavemente por inércia e atrito.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Nota técnica sobre queda de tensão -->
+            <div class="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-5 sm:p-6 flex flex-col sm:flex-row gap-4 items-start">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 flex items-center justify-center font-mono font-bold shrink-0">
+                    ΔV
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-amber-300">Nota Técnica: Queda de Tensão nos Transístores Bipolares (BJT) do L298N</h3>
+                    <p class="text-sm text-slate-300 mt-1 leading-relaxed">
+                        Ao contrário dos drivers MOSFET modernos (ex.: TB6612FNG ou DRV8833), o L298N utiliza transístores bipolares (<em>Darlington</em>) no andar de saída. Isso provoca uma queda de tensão interna típica entre <strong class="text-amber-200">1,4 V e 2,0 V</strong> (dissipada em calor no dissipador metálico). Assim, com uma bateria LiPo 2S de <strong class="text-white">7,4 V</strong>, a tensão máxima efetiva aos terminais do motor fica entre <strong class="text-emerald-300">5,4 V e 6,0 V</strong>.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. MATEMÁTICA DO PWM NO TIMER 0 (12 MHz) -->
+    <section id="matematica" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Base de Tempo de 8 Bits</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Matemática do PWM no Timer 0 (12 MHz)</h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    No modo <strong class="text-slate-200">Fast PWM</strong> (<code class="text-cyan-300">WGM01:0 = 11</code>), o contador <code class="text-slate-200">TCNT0</code> conta de <code class="text-slate-200">0</code> até <code class="text-slate-200">255</code> (256 estados) e recomeça imediatamente do zero.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+                <!-- Fórmulas -->
+                <div class="lg:col-span-5 glow-card rounded-2xl bg-[#111827] border border-[#1f2937] p-6 flex flex-col justify-between gap-5">
+                    <div>
+                        <div class="text-xs font-mono text-cyan-400 uppercase mb-2">Frequência Fast PWM</div>
+                        <div class="p-4 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-sm sm:text-base text-cyan-300 font-bold text-center">
+                            f<sub>PWM</sub> = F<sub>CPU</sub> / (N × 256)
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-xs font-mono text-emerald-400 uppercase mb-2">Duty Cycle &amp; Tensão Média</div>
+                        <div class="p-4 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-xs sm:text-sm text-slate-200 space-y-2">
+                            <div>Duty (%) = (<span class="text-emerald-300">OCR0x</span> / 255) × 100</div>
+                            <div class="pt-2 border-t border-[#1f2937]">V<sub>média</sub> = (V<sub>bat</sub> − V<sub>queda</sub>) × (<span class="text-emerald-300">OCR0x</span> / 255)</div>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        <strong class="text-white">Por que evitar ruído audível?</strong> Frequências entre 200 Hz e 15 kHz fazem as bobinas do motor DC vibrar como um pequeno altifalante (apito agudo). Acima de <strong class="text-emerald-300">20 kHz</strong> (ultrassónico) ou muito abaixo com cuidado, o ruído desaparece.
+                    </p>
+                </div>
+
+                <!-- Tabela comparativa de prescalers -->
+                <div class="lg:col-span-7 rounded-2xl bg-[#111827] border border-[#1f2937] overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-950/70 border-b border-[#1f2937] flex items-center justify-between">
+                        <span class="font-mono text-xs uppercase text-slate-300 font-semibold">Prescalers do Timer 0 @ F_CPU = 12 MHz</span>
+                        <span class="font-mono text-[11px] text-cyan-400">256 passos/ciclo</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-[#1f2937] text-[11px] font-mono uppercase text-slate-500">
+                                    <th class="py-3 px-4">Prescaler (N)</th>
+                                    <th class="py-3 px-4">Bits CS02:0</th>
+                                    <th class="py-3 px-4">f<sub>PWM</sub> (12 MHz)</th>
+                                    <th class="py-3 px-4">Período</th>
+                                    <th class="py-3 px-4">Avaliação</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#1f2937] text-xs font-mono">
+                                <tr class="bg-emerald-500/10">
+                                    <td class="py-3.5 px-4 font-bold text-emerald-300">1</td>
+                                    <td class="py-3.5 px-4 text-slate-300">001 (CS00)</td>
+                                    <td class="py-3.5 px-4 text-emerald-300 font-bold">46,875 kHz</td>
+                                    <td class="py-3.5 px-4 text-slate-300">21,3 µs</td>
+                                    <td class="py-3.5 px-4 text-emerald-300">Silencioso (ultrassónico)</td>
+                                </tr>
+                                <tr class="bg-cyan-500/10">
+                                    <td class="py-3.5 px-4 font-bold text-cyan-300">8</td>
+                                    <td class="py-3.5 px-4 text-slate-300">010 (CS01)</td>
+                                    <td class="py-3.5 px-4 text-cyan-300 font-bold">5,859 kHz</td>
+                                    <td class="py-3.5 px-4 text-slate-300">170,7 µs</td>
+                                    <td class="py-3.5 px-4 text-cyan-300">Equilíbrio p/ L298N*</td>
+                                </tr>
+                                <tr class="hover:bg-slate-800/40">
+                                    <td class="py-3.5 px-4 font-bold text-white">64</td>
+                                    <td class="py-3.5 px-4 text-slate-300">011 (CS01|CS00)</td>
+                                    <td class="py-3.5 px-4 text-amber-300">732,4 Hz</td>
+                                    <td class="py-3.5 px-4 text-slate-300">1,37 ms</td>
+                                    <td class="py-3.5 px-4 text-amber-300">Padrão Arduino (audível)</td>
+                                </tr>
+                                <tr class="hover:bg-slate-800/40">
+                                    <td class="py-3.5 px-4 font-bold text-white">256</td>
+                                    <td class="py-3.5 px-4 text-slate-300">100 (CS02)</td>
+                                    <td class="py-3.5 px-4 text-slate-300">183,1 Hz</td>
+                                    <td class="py-3.5 px-4 text-slate-300">5,46 ms</td>
+                                    <td class="py-3.5 px-4 text-rose-300">Vibração baixa freq.</td>
+                                </tr>
+                                <tr class="hover:bg-slate-800/40">
+                                    <td class="py-3.5 px-4 font-bold text-white">1024</td>
+                                    <td class="py-3.5 px-4 text-slate-300">101 (CS02|CS00)</td>
+                                    <td class="py-3.5 px-4 text-slate-300">45,8 Hz</td>
+                                    <td class="py-3.5 px-4 text-slate-300">21,8 ms</td>
+                                    <td class="py-3.5 px-4 text-rose-300">Demasiado lento</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="px-5 py-3 bg-slate-950/50 border-t border-[#1f2937] text-[11px] text-slate-400">
+                        *O L298N tem tempo de comutação relativamente lento (alguns µs). Com <strong class="text-cyan-300">N = 8 (5,86 kHz)</strong> reduz-se o aquecimento de comutação mantendo boa resposta dos motores; com <strong class="text-emerald-300">N = 1 (46,9 kHz)</strong> elimina-se completamente o zumbido audível.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. SIMULADOR INTERATIVO EM TEMPO REAL -->
+    <section id="simulador" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-8 gap-4">
+                <div>
+                    <span class="text-xs font-mono uppercase tracking-wider text-emerald-400">Bancada Virtual</span>
+                    <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Simulador Interativo PWM &amp; Ponte H</h2>
+                    <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                        Ajusta os registos <code class="text-cyan-300">OCR0A</code> (Esquerdo) e <code class="text-emerald-300">OCR0B</code> (Direito), o modo lógico do L298N e a tensão da bateria para observar a forma de onda PWM e o movimento resultante do AGV.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="setMotorPreset(180,'frente',180,'frente')" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-semibold transition-colors">Frente</button>
+                    <button onclick="setMotorPreset(90,'frente',210,'frente')" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-semibold transition-colors">Curva Esq.</button>
+                    <button onclick="setMotorPreset(170,'frente',170,'tras')" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-mono font-semibold transition-colors">Rodar no Eixo</button>
+                    <button onclick="setMotorPreset(255,'travao',255,'travao')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-mono font-semibold transition-colors">Travão</button>
+                </div>
+            </div>
+
+            <!-- Configuração de Bateria e Queda L298N -->
+            <div class="rounded-2xl bg-[#111827] border border-[#1f2937] p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <label for="vbat-select" class="text-xs font-mono uppercase text-slate-400">Tensão da Bateria:</label>
+                    <select id="vbat-select" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-[#1f2937] font-mono text-sm text-white focus:outline-none focus:border-cyan-500">
+                        <option value="7.4" selected>7,4 V (LiPo 2S)</option>
+                        <option value="8.4">8,4 V (LiPo 2S Carregada)</option>
+                        <option value="9.0">9,0 V (Bateria 9V / Pack)</option>
+                        <option value="12.0">12,0 V (LiPo 3S / Fonte)</option>
+                    </select>
+                </div>
+
+                <label class="inline-flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm text-slate-300">
+                    <input id="drop-check" type="checkbox" checked class="w-4 h-4 accent-amber-400 rounded">
+                    <span>Compensar queda de tensão do L298N (<span class="font-mono text-amber-300">−1,8 V</span>)</span>
+                </label>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Controlos dos dois motores -->
+                <div class="lg:col-span-7 flex flex-col gap-6">
+                    <!-- Motor Esquerdo -->
+                    <div class="rounded-2xl bg-[#111827] border border-cyan-500/35 p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <span class="text-xs font-mono text-cyan-400 uppercase">Motor Esquerdo · OCR0A (PD6)</span>
+                                <h3 class="text-lg font-bold text-white">Ponte H A (IN1 / IN2)</h3>
+                            </div>
+                            <div class="text-right font-mono">
+                                <div id="left-volt" class="text-xl font-bold text-cyan-300">3,95 V</div>
+                                <div id="left-duty" class="text-[11px] text-slate-400">Duty: 70,6%</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <span class="text-slate-400">OCR0A (0..255)</span>
+                                <span id="ocr0a-val" class="text-cyan-300 font-bold">180</span>
+                            </div>
+                            <input id="ocr0a-slider" type="range" min="0" max="255" value="180" class="w-full">
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 mb-4">
+                            <span class="text-xs font-mono text-slate-500 mr-1">Direção:</span>
+                            <select id="dir-left" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-[#1f2937] text-xs font-mono text-white focus:outline-none focus:border-cyan-500">
+                                <option value="frente" selected>Frente (IN1=1, IN2=0)</option>
+                                <option value="tras">Trás (IN1=0, IN2=1)</option>
+                                <option value="travao">Travão Ativo (1, 1)</option>
+                                <option value="livre">Livre / Coast (0, 0)</option>
+                            </select>
+                        </div>
+
+                        <div class="w-full h-24 rounded-xl bg-slate-950 border border-[#1f2937] overflow-hidden" id="wave-left-box">
+                            <canvas id="wave-left" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Motor Direito -->
+                    <div class="rounded-2xl bg-[#111827] border border-emerald-500/35 p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <span class="text-xs font-mono text-emerald-400 uppercase">Motor Direito · OCR0B (PD5)</span>
+                                <h3 class="text-lg font-bold text-white">Ponte H B (IN3 / IN4)</h3>
+                            </div>
+                            <div class="text-right font-mono">
+                                <div id="right-volt" class="text-xl font-bold text-emerald-300">3,95 V</div>
+                                <div id="right-duty" class="text-[11px] text-slate-400">Duty: 70,6%</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="flex justify-between text-xs font-mono mb-1.5">
+                                <span class="text-slate-400">OCR0B (0..255)</span>
+                                <span id="ocr0b-val" class="text-emerald-300 font-bold">180</span>
+                            </div>
+                            <input id="ocr0b-slider" type="range" min="0" max="255" value="180" class="w-full range-emerald">
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 mb-4">
+                            <span class="text-xs font-mono text-slate-500 mr-1">Direção:</span>
+                            <select id="dir-right" class="px-3 py-1.5 rounded-lg bg-slate-950 border border-[#1f2937] text-xs font-mono text-white focus:outline-none focus:border-emerald-500">
+                                <option value="frente" selected>Frente (IN3=1, IN4=0)</option>
+                                <option value="tras">Trás (IN3=0, IN4=1)</option>
+                                <option value="travao">Travão Ativo (1, 1)</option>
+                                <option value="livre">Livre / Coast (0, 0)</option>
+                            </select>
+                        </div>
+
+                        <div class="w-full h-24 rounded-xl bg-slate-950 border border-[#1f2937] overflow-hidden" id="wave-right-box">
+                            <canvas id="wave-right" class="w-full h-full block"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Indicador visual do movimento resultante do AGV -->
+                <div class="lg:col-span-5 rounded-2xl bg-[#111827] border border-[#1f2937] p-6 flex flex-col items-center justify-between">
+                    <div class="w-full flex items-center justify-between mb-4">
+                        <span class="text-xs font-mono uppercase text-slate-400">Movimento Resultante</span>
+                        <span id="agv-state-badge" class="px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-semibold">
+                            Em Frente
+                        </span>
+                    </div>
+
+                    <div class="w-full aspect-square max-w-[300px] rounded-2xl bg-slate-950 border border-[#1f2937] flex items-center justify-center relative overflow-hidden">
+                        <svg id="agv-svg" viewBox="0 0 220 220" class="w-full h-full">
+                            <!-- Grelha radial -->
+                            <circle cx="110" cy="110" r="85" fill="none" stroke="#1f2937" stroke-dasharray="4 4"/>
+                            <circle cx="110" cy="110" r="55" fill="none" stroke="#1f2937"/>
+                            <!-- Seta de direção resultante -->
+                            <g id="agv-arrow" transform="translate(110,110)">
+                                <line x1="0" y1="0" x2="0" y2="-75" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/>
+                                <polygon points="0,-88 -9,-70 9,-70" fill="#22d3ee"/>
+                            </g>
+                            <!-- Chassis AGV -->
+                            <g transform="translate(110,110)">
+                                <!-- Roda esquerda -->
+                                <rect x="-46" y="-20" width="14" height="40" rx="4" fill="#fbbf24"/>
+                                <!-- Roda direita -->
+                                <rect x="32" y="-20" width="14" height="40" rx="4" fill="#fbbf24"/>
+                                <!-- Corpo -->
+                                <rect x="-30" y="-36" width="60" height="72" rx="12" fill="#111827" stroke="#34d399" stroke-width="2.5"/>
+                                <!-- Frente / Sensores -->
+                                <circle cx="-12" cy="-26" r="3" fill="#22d3ee"/>
+                                <circle cx="0" cy="-26" r="3" fill="#22d3ee"/>
+                                <circle cx="12" cy="-26" r="3" fill="#22d3ee"/>
+                                <text x="0" y="6" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="bold">AGV</text>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <div class="w-full mt-5 p-4 rounded-xl bg-slate-950 border border-[#1f2937] font-mono text-xs space-y-1.5 text-slate-300">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Vetor Roda Esq.:</span>
+                            <span id="vec-left" class="text-cyan-300">+180</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Vetor Roda Dir.:</span>
+                            <span id="vec-right" class="text-emerald-300">+180</span>
+                        </div>
+                        <div class="flex justify-between pt-2 border-t border-[#1f2937]">
+                            <span class="text-slate-500">Ação:</span>
+                            <span id="agv-desc" class="text-white text-right">Trajetória retilínea</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. CÓDIGO C MODULAR -->
+    <section id="codigo" class="py-16 border-t border-[#1f2937]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mb-10">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Implementação AVR-GCC</span>
+                <h2 class="text-2xl sm:text-4xl font-bold text-white mt-2">Código C: <code class="text-cyan-300">motores.h</code> &amp; <code class="text-emerald-300">motores.c</code></h2>
+                <p class="text-slate-400 mt-2 text-sm sm:text-base">
+                    Configuração direta dos registos <code class="text-slate-200">TCCR0A</code>, <code class="text-slate-200">TCCR0B</code>, <code class="text-slate-200">OCR0A</code>, <code class="text-slate-200">OCR0B</code>, <code class="text-slate-200">DDRD/PORTD</code> e <code class="text-slate-200">DDRB/PORTB</code>.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- motores.h -->
+                <div class="rounded-2xl bg-slate-950 border border-[#1f2937] overflow-hidden flex flex-col">
+                    <div class="px-4 py-2.5 bg-[#111827] border-b border-[#1f2937] flex items-center justify-between">
+                        <span class="font-mono text-xs font-semibold text-cyan-300">motores.h</span>
+                        <button onclick="copyCode('code-mot-h', this)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors">
+                            Copiar
+                        </button>
+                    </div>
+                    <pre id="code-mot-h" class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200 flex-1"><code><span class="c-pp">#ifndef MOTORES_H_</span>
+<span class="c-pp">#define MOTORES_H_</span>
+
+<span class="c-pp">#include &lt;stdint.h&gt;</span>
+
+<span class="c-cm">// Modos de operação suportados pelo driver L298N</span>
+<span class="c-kw">typedef enum</span> {
+    MOTOR_FRENTE = <span class="c-nm">0</span>,
+    MOTOR_TRAS,
+    MOTOR_TRAVAO,
+    MOTOR_LIVRE
+} <span class="c-ty">MotorModo</span>;
+
+<span class="c-ty">void</span> <span class="c-fn">motores_init</span>(<span class="c-ty">void</span>);
+<span class="c-ty">void</span> <span class="c-fn">motor_esq_set</span>(<span class="c-ty">uint8_t</span> pwm, <span class="c-ty">MotorModo</span> modo);
+<span class="c-ty">void</span> <span class="c-fn">motor_dir_set</span>(<span class="c-ty">uint8_t</span> pwm, <span class="c-ty">MotorModo</span> modo);
+<span class="c-ty">void</span> <span class="c-fn">motores_parar_travao</span>(<span class="c-ty">void</span>);
+
+<span class="c-pp">#endif</span></code></pre>
+                </div>
+
+                <!-- motores.c -->
+                <div class="rounded-2xl bg-slate-950 border border-[#1f2937] overflow-hidden flex flex-col">
+                    <div class="px-4 py-2.5 bg-[#111827] border-b border-[#1f2937] flex items-center justify-between">
+                        <span class="font-mono text-xs font-semibold text-emerald-300">motores.c</span>
+                        <button onclick="copyCode('code-mot-c', this)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors">
+                            Copiar
+                        </button>
+                    </div>
+                    <pre id="code-mot-c" class="p-4 text-xs font-mono leading-relaxed overflow-x-auto text-slate-200 flex-1"><code><span class="c-pp">#include &lt;avr/io.h&gt;</span>
+<span class="c-pp">#include "motores.h"</span>
+
+<span class="c-ty">void</span> <span class="c-fn">motores_init</span>(<span class="c-ty">void</span>) {
+    <span class="c-cm">// Pinos PWM: PD6 (OC0A) e PD5 (OC0B) como saídas</span>
+    DDRD |= (<span class="c-nm">1</span> &lt;&lt; PD6) | (<span class="c-nm">1</span> &lt;&lt; PD5);
+    PORTD &amp;= ~((<span class="c-nm">1</span> &lt;&lt; PD6) | (<span class="c-nm">1</span> &lt;&lt; PD5));
+
+    <span class="c-cm">// Pinos direção L298N: PB0 (IN1), PB2 (IN2), PB4 (IN3), PB5 (IN4)</span>
+    DDRB |= (<span class="c-nm">1</span> &lt;&lt; PB0) | (<span class="c-nm">1</span> &lt;&lt; PB2) | (<span class="c-nm">1</span> &lt;&lt; PB4) | (<span class="c-nm">1</span> &lt;&lt; PB5);
+    PORTB &amp;= ~((<span class="c-nm">1</span> &lt;&lt; PB0) | (<span class="c-nm">1</span> &lt;&lt; PB2) | (<span class="c-nm">1</span> &lt;&lt; PB4) | (<span class="c-nm">1</span> &lt;&lt; PB5));
+
+    <span class="c-cm">// Timer 0 em Fast PWM (8 bits), não-invertido em OC0A e OC0B</span>
+    TCCR0A = (<span class="c-nm">1</span> &lt;&lt; COM0A1) | (<span class="c-nm">1</span> &lt;&lt; COM0B1) | (<span class="c-nm">1</span> &lt;&lt; WGM01) | (<span class="c-nm">1</span> &lt;&lt; WGM00);
+
+    <span class="c-cm">// Prescaler = 8 -&gt; f_PWM = 12 MHz / (8 * 256) = 5,86 kHz</span>
+    TCCR0B = (<span class="c-nm">1</span> &lt;&lt; CS01);
+
+    OCR0A = <span class="c-nm">0</span>;
+    OCR0B = <span class="c-nm">0</span>;
+}
+
+<span class="c-ty">void</span> <span class="c-fn">motor_esq_set</span>(<span class="c-ty">uint8_t</span> pwm, <span class="c-ty">MotorModo</span> modo) {
+    <span class="c-kw">switch</span> (modo) {
+        <span class="c-kw">case</span> MOTOR_FRENTE:
+            PORTB |=  (<span class="c-nm">1</span> &lt;&lt; PB0);
+            PORTB &amp;= ~(<span class="c-nm">1</span> &lt;&lt; PB2);
+            OCR0A = pwm;
+            <span class="c-kw">break</span>;
+        <span class="c-kw">case</span> MOTOR_TRAS:
+            PORTB &amp;= ~(<span class="c-nm">1</span> &lt;&lt; PB0);
+            PORTB |=  (<span class="c-nm">1</span> &lt;&lt; PB2);
+            OCR0A = pwm;
+            <span class="c-kw">break</span>;
+        <span class="c-kw">case</span> MOTOR_TRAVAO:
+            PORTB |= (<span class="c-nm">1</span> &lt;&lt; PB0) | (<span class="c-nm">1</span> &lt;&lt; PB2);
+            OCR0A = <span class="c-nm">255</span>;
+            <span class="c-kw">break</span>;
+        <span class="c-kw">default</span>: <span class="c-cm">// MOTOR_LIVRE</span>
+            PORTB &amp;= ~((<span class="c-nm">1</span> &lt;&lt; PB0) | (<span class="c-nm">1</span> &lt;&lt; PB2));
+            OCR0A = <span class="c-nm">0</span>;
+            <span class="c-kw">break</span>;
+    }
+}
+
+<span class="c-ty">void</span> <span class="c-fn">motor_dir_set</span>(<span class="c-ty">uint8_t</span> pwm, <span class="c-ty">MotorModo</span> modo) {
+    <span class="c-kw">switch</span> (modo) {
+        <span class="c-kw">case</span> MOTOR_FRENTE:
+            PORTB |=  (<span class="c-nm">1</span> &lt;&lt; PB4);
+            PORTB &amp;= ~(<span class="c-nm">1</span> &lt;&lt; PB5);
+            OCR0B = pwm;
+            <span class="c-kw">break</span>;
+        <span class="c-kw">case</span> MOTOR_TRAS:
+            PORTB &amp;= ~(<span class="c-nm">1</span> &lt;&lt; PB4);
+            PORTB |=  (<span class="c-nm">1</span> &lt;&lt; PB5);
+            OCR0B = pwm;
+            <span class="c-kw">break</span>;
+        <span class="c-kw">case</span> MOTOR_TRAVAO:
+            PORTB |= (<span class="c-nm">1</span> &lt;&lt; PB4) | (<span class="c-nm">1</span> &lt;&lt; PB5);
+            OCR0B = <span class="c-nm">255</span>;
+            <span class="c-kw">break</span>;
+        <span class="c-kw">default</span>:
+            PORTB &amp;= ~((<span class="c-nm">1</span> &lt;&lt; PB4) | (<span class="c-nm">1</span> &lt;&lt; PB5));
+            OCR0B = <span class="c-nm">0</span>;
+            <span class="c-kw">break</span>;
+    }
+}
+
+<span class="c-ty">void</span> <span class="c-fn">motores_parar_travao</span>(<span class="c-ty">void</span>) {
+    <span class="c-fn">motor_esq_set</span>(<span class="c-nm">255</span>, MOTOR_TRAVAO);
+    <span class="c-fn">motor_dir_set</span>(<span class="c-nm">255</span>, MOTOR_TRAVAO);
+}</code></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. FOOTER -->
+    <footer class="border-t border-[#1f2937] py-8 bg-slate-950/60">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono text-slate-500">
+            <div>AGV Seguidor de Linha · Projeto LABSI (ATmega328P @ 12 MHz)</div>
+            <div class="flex flex-wrap gap-4">
+                <a href="encoders.html" class="hover:text-cyan-400 transition-colors">← Encoders</a>
+                <a href="pid.html" class="hover:text-cyan-400 transition-colors">PID Direção →</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Lógica Interativa -->
+    <script>
+        // --- Copiar código (seguro em iFrames) ---
+        function copyCode(id, btn) {
+            const text = document.getElementById(id).innerText;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                const old = btn.textContent;
+                btn.textContent = 'Copiado ✓';
+                btn.classList.add('text-emerald-300', 'border-emerald-500/40');
+                setTimeout(() => {
+                    btn.textContent = old;
+                    btn.classList.remove('text-emerald-300', 'border-emerald-500/40');
+                }, 1500);
+            } catch (e) {
+                btn.textContent = 'Erro';
+            }
+            document.body.removeChild(ta);
+        }
+
+        // --- Elementos do Simulador ---
+        const ocr0aSlider = document.getElementById('ocr0a-slider');
+        const ocr0bSlider = document.getElementById('ocr0b-slider');
+        const dirLeftEl = document.getElementById('dir-left');
+        const dirRightEl = document.getElementById('dir-right');
+        const vbatSelect = document.getElementById('vbat-select');
+        const dropCheck = document.getElementById('drop-check');
+
+        const waveLeft = document.getElementById('wave-left');
+        const waveRight = document.getElementById('wave-right');
+        const ctxL = waveLeft.getContext('2d');
+        const ctxR = waveRight.getContext('2d');
+
+        let phase = 0;
+
+        function resizeWaves() {
+            const bl = document.getElementById('wave-left-box');
+            const br = document.getElementById('wave-right-box');
+            waveLeft.width = bl.clientWidth || 400;
+            waveLeft.height = bl.clientHeight || 96;
+            waveRight.width = br.clientWidth || 400;
+            waveRight.height = br.clientHeight || 96;
+        }
+
+        function setMotorPreset(pwmL, dL, pwmR, dR) {
+            ocr0aSlider.value = pwmL;
+            dirLeftEl.value = dL;
+            ocr0bSlider.value = pwmR;
+            dirRightEl.value = dR;
+            updateTelemetry();
+        }
+
+        function getEffectivePwm(rawPwm, dir) {
+            if (dir === 'livre') return 0;
+            if (dir === 'travao') return 0;
+            return rawPwm;
+        }
+
+        function getSignedSpeed(rawPwm, dir) {
+            if (dir === 'frente') return rawPwm;
+            if (dir === 'tras') return -rawPwm;
+            return 0;
+        }
+
+        function updateTelemetry() {
+            const pwmL = parseInt(ocr0aSlider.value, 10);
+            const pwmR = parseInt(ocr0bSlider.value, 10);
+            const dL = dirLeftEl.value;
+            const dR = dirRightEl.value;
+            const vbat = parseFloat(vbatSelect.value);
+            const vdrop = dropCheck.checked ? 1.8 : 0.0;
+            const vMax = Math.max(0, vbat - vdrop);
+
+            document.getElementById('ocr0a-val').textContent = pwmL;
+            document.getElementById('ocr0b-val').textContent = pwmR;
+
+            const effL = getEffectivePwm(pwmL, dL);
+            const effR = getEffectivePwm(pwmR, dR);
+
+            const dutyL = (effL / 255) * 100;
+            const dutyR = (effR / 255) * 100;
+            const vL = vMax * (effL / 255);
+            const vR = vMax * (effR / 255);
+
+            document.getElementById('left-duty').textContent = `Duty: ${dutyL.toFixed(1).replace('.', ',')}%`;
+            document.getElementById('right-duty').textContent = `Duty: ${dutyR.toFixed(1).replace('.', ',')}%`;
+            document.getElementById('left-volt').textContent = `${vL.toFixed(2).replace('.', ',')} V`;
+            document.getElementById('right-volt').textContent = `${vR.toFixed(2).replace('.', ',')} V`;
+
+            const vecL = getSignedSpeed(pwmL, dL);
+            const vecR = getSignedSpeed(pwmR, dR);
+            document.getElementById('vec-left').textContent = `${vecL >= 0 ? '+' : ''}${vecL}`;
+            document.getElementById('vec-right').textContent = `${vecR >= 0 ? '+' : ''}${vecR}`;
+
+            // Estado do AGV e ângulo da seta
+            const badge = document.getElementById('agv-state-badge');
+            const desc = document.getElementById('agv-desc');
+            const arrow = document.getElementById('agv-arrow');
+
+            let angleDeg = 0;
+            if (dL === 'travao' && dR === 'travao') {
+                badge.textContent = 'Travão Ativo';
+                badge.className = 'px-2.5 py-1 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-xs font-semibold';
+                desc.textContent = 'Paragem rápida (curto aos terminais)';
+                arrow.style.opacity = '0.2';
+            } else if (vecL === 0 && vecR === 0) {
+                badge.textContent = 'Parado (Livre)';
+                badge.className = 'px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold';
+                desc.textContent = 'Sem tração nas rodas';
+                arrow.style.opacity = '0.2';
+            } else if (vecL > 0 && vecR < 0) {
+                badge.textContent = 'Rotação Direita';
+                badge.className = 'px-2.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-300 font-mono text-xs font-semibold';
+                desc.textContent = 'Rotação sobre o eixo (horário)';
+                arrow.style.opacity = '1';
+                angleDeg = 90;
+            } else if (vecL < 0 && vecR > 0) {
+                badge.textContent = 'Rotação Esquerda';
+                badge.className = 'px-2.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-300 font-mono text-xs font-semibold';
+                desc.textContent = 'Rotação sobre o eixo (anti-horário)';
+                arrow.style.opacity = '1';
+                angleDeg = -90;
+            } else if (Math.abs(vecL - vecR) <= 10) {
+                const isFwd = (vecL + vecR) > 0;
+                badge.textContent = isFwd ? 'Em Frente' : 'Marcha-Atrás';
+                badge.className = 'px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-semibold';
+                desc.textContent = isFwd ? 'Trajetória retilínea para a frente' : 'Trajetória retilínea para trás';
+                arrow.style.opacity = '1';
+                angleDeg = isFwd ? 0 : 180;
+            } else {
+                const diff = vecL - vecR; // >0 vira à direita
+                const isFwd = (vecL + vecR) >= 0;
+                badge.textContent = diff > 0 ? 'Curva à Direita' : 'Curva à Esquerda';
+                badge.className = 'px-2.5 py-1 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-xs font-semibold';
+                desc.textContent = diff > 0 ? 'Roda esquerda mais rápida' : 'Roda direita mais rápida';
+                arrow.style.opacity = '1';
+                angleDeg = Math.max(-65, Math.min(65, (diff / 255) * 65));
+                if (!isFwd) angleDeg = 180 - angleDeg;
+            }
+            arrow.setAttribute('transform', `translate(110,110) rotate(${angleDeg})`);
+        }
+
+        function drawPwmWave(ctx, canvas, dutyFraction, color) {
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // Linhas de referência
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.22);
+            ctx.lineTo(w, h * 0.22);
+            ctx.moveTo(0, h * 0.78);
+            ctx.lineTo(w, h * 0.78);
+            ctx.stroke();
+
+            // Forma de onda quadrada (4 ciclos visíveis)
+            const cycles = 4;
+            const periodPx = w / cycles;
+            const yHigh = h * 0.22;
+            const yLow = h * 0.78;
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+
+            let prevY = null;
+            for (let x = 0; x <= w; x++) {
+                const pos = ((x + phase) % periodPx) / periodPx;
+                const isHigh = dutyFraction >= 0.995 ? true : (dutyFraction <= 0.005 ? false : pos < dutyFraction);
+                const y = isHigh ? yHigh : yLow;
+                if (x === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    if (prevY !== y) ctx.lineTo(x, prevY);
+                    ctx.lineTo(x, y);
+                }
+                prevY = y;
+            }
+            ctx.stroke();
+        }
+
+        function animate() {
+            const effL = getEffectivePwm(parseInt(ocr0aSlider.value, 10), dirLeftEl.value) / 255;
+            const effR = getEffectivePwm(parseInt(ocr0bSlider.value, 10), dirRightEl.value) / 255;
+
+            phase = (phase + 1.2) % 10000;
+            drawPwmWave(ctxL, waveLeft, effL, '#22d3ee');
+            drawPwmWave(ctxR, waveRight, effR, '#34d399');
+
+            requestAnimationFrame(animate);
+        }
+
+        [ocr0aSlider, ocr0bSlider, dirLeftEl, dirRightEl, vbatSelect, dropCheck].forEach(el => {
+            el.addEventListener('input', updateTelemetry);
+            el.addEventListener('change', updateTelemetry);
+        });
+
+        window.addEventListener('resize', resizeWaves);
+        window.onload = function () {
+            resizeWaves();
+            updateTelemetry();
+            animate();
+        };
+    </script>
+    <script src="./js/sidebar.js"></script>
+</body>
+</html>
