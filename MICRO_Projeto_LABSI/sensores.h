@@ -24,6 +24,9 @@ extern uint8_t estado_linha;
 extern uint16_t adc_esq;
 extern uint16_t adc_cent;
 extern uint16_t adc_dir;
+extern uint8_t sensor_esq;
+extern uint8_t sensor_cent;
+extern uint8_t sensor_dir;
 
 
 #endif

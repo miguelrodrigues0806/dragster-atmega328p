@@ -48,8 +48,8 @@
 	#define ADC_CNY_CENTER  PORTC1 // PC1 (A1)
 	#define ADC_CNY_RIGHT   PORTC2 // PC2 (A2)
 	//Encoders
-	#define PIN_ENC_LEFT	PORTC3 // PC3 (A3)
-	#define PIN_ENC_RIGHT	PORTC4 // PC4 (A4)
+	#define PIN_ENC_LEFT		PORTC3 // PC3 (A3)
+	#define PIN_ENC_RIGHT		PORTC4 // PC4 (A4)
 	
 	#define ADC_BATTERY     PORTC5 // PC5 (A5)
 

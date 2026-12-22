@@ -6,17 +6,17 @@
 
 #if (F_CPU == 12000000UL)
 #define TRIG_PULSE_TICKS 16 //16 * 0,667us = 10,67us
-#define TIME_TICK (2.0/3.0)
+#define TICKS_PARA_US(t) ((uint16_t)(((uint32_t)(t) * 2) / 3))
 #elif (F_CPU == 8000000UL)
 #define TRIG_PULSE_TICKS 11 //11 * 1us = 11us
-#define  TIME_TICK 1.0
+#define TICKS_PARA_US(t) (t)
 #else
 #error "Unsupported F_CPU value"
 #endif
 
 static volatile uint16_t ticks = 0;
 static volatile uint8_t flag_echo = 0;
-static uint32_t ultimo_tempo = 0;
+static volatile uint16_t ultimo_tempo = 0;
 
 void timer1_sonar_inic(void){
 	TCCR1A = 0;
@@ -49,23 +49,16 @@ void sonar_trigger(void){
 }
 
 uint16_t sonar_ticks(void){
-	uint16_t ticks_copia;
-	uint8_t flag_echo_copia = 0;
-
-	ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
-		if(flag_echo){
+	if(flag_echo){
+		uint16_t copia;
+		ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+			copia = ticks;
 			flag_echo = 0;
-			ticks_copia = ticks;
-			flag_echo_copia = 1;
 		}
-	}
-
-	if(flag_echo_copia){
-		ultimo_tempo = ticks_copia*TIME_TICK;
+		ultimo_tempo = TICKS_PARA_US(copia);
 	}
 	return ultimo_tempo;
 }
-
 
 uint16_t sonar_distance_cm(void){
 	uint32_t t = sonar_ticks();
