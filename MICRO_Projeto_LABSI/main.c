@@ -21,8 +21,8 @@ int main(void)
 {
 	char msg[100];
 	
-	timer1_init();
-    timer2_inic();
+	timer1_sonar_inic();
+	timer2_inic();
 	usart_inic();
 	encoders_init();
 	sonar_init();
@@ -34,25 +34,25 @@ int main(void)
 	motores_set_entradas(0, 1, 0, 1);
 	sei();
 	
-    while (1) 
-    {
+	while (1)
+	{
 		// Aquisição dos sensores e controlo de direção a cada 10 ms
-        if (timer2_10ms())
-        {
-            // Ler os três sensores e classificar preto/branco
-            Sensores_Read();
+		if (timer2_10ms())
+		{
+			// Ler os três sensores e classificar preto/branco
+			Sensores_Read();
 
-            // Calcular o erro e identificar o estado da linha
-            Calcular_Erro_Linha();
+			// Calcular o erro e identificar o estado da linha
+			Calcular_Erro_Linha();
 
-            // Calcular a correção de direção
-            PID_Direcao_Update();
+			// Calcular a correção de direção
+			PID_Direcao_Update();
 
-            // Aplicar os duty-cycles aos motores - 500L permite ajustar ao valor inteiro mais próximo
-            motores_set_pwm(
-                (uint8_t)((pwm_ref_esq + 500L) / 1000L),
-                (uint8_t)((pwm_ref_dir + 500L) / 1000L)
-            );
+			// Aplicar os duty-cycles aos motores - 500L permite ajustar ao valor inteiro mais próximo
+			motores_set_pwm(
+			(uint8_t)((pwm_ref_esq + 500L) / 1000L),
+			(uint8_t)((pwm_ref_dir + 500L) / 1000L)
+			);
 		}
 
 
@@ -66,14 +66,19 @@ int main(void)
 		
 		
 		if(timer2_100ms()){
-			//sonar_trigger();
-			//sonar_distance = sonar_distance_cm();
+			sonar_trigger();
+			sonar_distance = sonar_distance_cm();
 			//snprintf(msg, sizeof(msg), "SONAR: %u | Encoders (Right: %u | Left: %u) | Sensores (Left: %u |Center: %u | Right: %u)\r\n", sonar_distance, RPM_right, RPM_left, adc_esq, adc_cent, adc_dir);
 			//snprintf(msg,sizeof(msg),"SONAR Distance: %u\r\n",sonar_distance);
+			if(sonar_distance>= 5 && sonar_distance <10){
+				motores_set_pwm(0,0);
+			}
+			
+			
 			snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
 			usart_print(msg);
 			
 		}
-    }
+	}
 }
 
