@@ -2,160 +2,248 @@
 
 #include "pid_direcao.h"
 #include "sensores.h"
+#include "motores.h"
 
-/* Controlo de direção do AGV (PID).
-   O PWM está em valores normais (0..255) e os tempos em ciclos de 10 ms.
+/* ============================================================================
+   Controlo de Direção do AGV (PID em ponto fixo)
+   ----------------------------------------------------------------------------
+   - PWM final em valores normais (0..255)
+   - Tempo de ciclo esperado: 10 ms (chamado dentro de timer2_10ms)
+   - Fórmula base de cada roda: PWM = PWM_MIN + velocidade
+   - Ganhos multiplicados por 1000 (ESCALA = 1000L) para evitar float no AVR
+   ============================================================================ */
 
-   Cada roda recebe  PWM = PWM_MIN + velocidade,
-   onde PWM_MIN é o PWM em que ESSA roda começa a andar e "velocidade" é o
-   quanto acima disso ela anda. Assim as duas rodas respondem da mesma forma
-   à correção, mesmo que um motor precise de mais PWM do que o outro.
+// ---------------------- 1. AJUSTES DE HARDWARE E VELOCIDADE ------------------
 
-   Os ganhos estão multiplicados por 1000 (ponto fixo): KP = 8000 significa 8,0.
-   Isto permite ganhos fracionários (por exemplo KI = 0,02) só com inteiros,
-   sem usar float, que é lento e ocupa muita memória no ATmega328. */
+// PWM mínimo para vencer o atrito estático de cada motor (valores calibrados)
+#define PWM_MIN_ESQ        94
+#define PWM_MIN_DIR        71
 
-// ---------------- AJUSTES (começar por aqui) ----------------
+// Velocidade em reta (PWM acima do mínimo)
+#define VEL_BASE_ESQ       31
+#define VEL_BASE_DIR       20
 
-// PWM em que cada roda começa a andar (medir no robô)
-#define PWM_MIN_ESQ        50 
-#define PWM_MIN_DIR        41  
+// ---------------------- 2. GANHOS DO PID (x1000) -----------------------------
 
-// Velocidade em reta: PWM acima do mínimo. Quanto menor, mais devagar.
-#define VEL_BASE_ESQ       6
-#define VEL_BASE_DIR       6
-
-// Ganhos x1000. Unidades: PWM por unidade de erro (erro = -2..+2).
 #define ESCALA             1000L
-#define KP                 2250L    // 2,25  : reage ao desvio atual
-#define KI                 30L      // 0,03 : por cada ciclo de 10 ms com erro acumulado
-#define KD                 2000L    // 2  : por cada unidade que o erro varia em 10 ms
+#define KP                 4000L    // 4,00 : reage ao desvio atual
+#define KI                 20L      // 0,02 : corrige desvios persistentes (ex: atrito não linear)
+#define KD                 7000L    // 7,00 : trava oscilações / reage à rapidez do erro
 
-#define INTEGRAL_MAX       300L     // limite do erro acumulado (anti-windup)
+#define INTEGRAL_MAX       150L     // limite do erro acumulado (anti-windup)
 
-// A correção é limitada a uma fração da velocidade base. Abaixo de 100% as duas
-// rodas continuam a andar em frente (curva suave); a 100% a roda de dentro pára.
-#define CORRECAO_MAX_PCT   75       // % da velocidade base
+// ---------------------- 3. LIMITES E SUAVIZAÇÃO ------------------------------
+
+// Fração máxima da velocidade base usada para correção (< 100% = curva suave)
+#define CORRECAO_MAX_PCT   100
 #define VEL_BASE_MIN       ((VEL_BASE_ESQ < VEL_BASE_DIR) ? VEL_BASE_ESQ : VEL_BASE_DIR)
 #define CORRECAO_MAX       (VEL_BASE_MIN * CORRECAO_MAX_PCT / 100)
 
-// A correção só pode mudar assim por ciclo de 10 ms (PWM): evita saltos bruscos
-#define PASSO_CORRECAO     2
+// Variação máxima de correção por ciclo de 10 ms (evita picos na fonte de 1,5 A)
+#define PASSO_CORRECAO     10
 
-// Linha perdida
-#define TOLERANCIA_PERDA   10   // ciclos a manter o último comando (100 ms)
-#define TEMPO_BUSCA        200  // ciclos a procurar a linha (2 s), depois pára
-#define VEL_BUSCA          20   // velocidade da roda de fora durante a busca
+// ---------------------- 4. TRATAMENTO DE LINHA PERDIDA -----------------------
 
-// ------------------------------------------------------------
+#define TOLERANCIA_PERDA   5		// 10 ciclos (100 ms) a manter o último comando
+#define TEMPO_BUSCA        250		// 250 ciclos (2,5 s) a procurar a linha antes de parar
+#define TEMPO_RECUO		   25		// até ao ciclo 25 (250ms a recuar para voltar à fita)
+#define VEL_RECUO_ESQ	   -25
+#define VEL_RECUO_DIR	   -20	
+#define VEL_BUSCA_ESQ      50       // velocidade da roda de fora durante a busca
+#define  VEL_BUSCA_DIR     40	
 
+
+// ---------------------- 5. VARIÁVEIS DO MÓDULO -------------------------------
+
+// Saídas globais (0..255) lidas pelo main.c para enviar a motores_set_pwm()
 int16_t pwm_ref_esq = 0;
 int16_t pwm_ref_dir = 0;
 
-static int32_t erro_anterior = 0;      // erro do ciclo anterior (termo D)
-static int32_t integral = 0;           // soma dos erros (termo I)
-static int32_t correcao_atual = 0;     // correção realmente aplicada (com limite de variação)
-static int8_t ultimo_lado = 0;        // lado do último erro: -1 esquerda, +1 direita
-static uint8_t amostras_perdida = 0;  // ciclos seguidos sem ver a linha
+// Estado interno do controlador
+static int32_t erro_anterior    = 0;  // erro do ciclo anterior (termo D)
+static int32_t integral         = 0;  // soma dos erros (termo I)
+static int32_t correcao_atual   = 0;  // correção aplicada com rampa de suavização
+static int8_t  ultimo_lado      = 0;  // -1 esquerda, +1 direita (para saber para onde procurar)
+static uint8_t amostras_perdida = 0;  // ciclos consecutivos sem ver a linha
 
-// Converte uma velocidade (acima do mínimo da roda) em PWM.
-// Velocidade <= 0 = roda parada.
+// ---------------------- 6. FUNÇÕES AUXILIARES --------------------------------
+
+// Converte uma velocidade (acima do mínimo) em PWM 0..255
 static int16_t PWM_Roda(int16_t velocidade, uint8_t pwm_min)
 {
-	if (velocidade <= 0) return 0;
-	int16_t pwm = pwm_min + velocidade;
-	return (pwm > 255) ? 255 : pwm;
+	if(velocidade == 0) return 0;
+	
+	if(velocidade <0) velocidade = -velocidade; //módulo para o cálculo PWM
+	
+	if(velocidade<10 && velocidade >0) velocidade = 10;
+	
+    int16_t pwm = pwm_min + velocidade;
+    if (pwm >= 255)
+        return 255;
+
+    return pwm;
 }
 
+// Atualiza as duas saídas globais de PWM
 static void Definir(int16_t vel_esq, int16_t vel_dir)
 {
-	pwm_ref_esq = PWM_Roda(vel_esq, PWM_MIN_ESQ);
-	pwm_ref_dir = PWM_Roda(vel_dir, PWM_MIN_DIR);
+	uint8_t esq_in1 = 0, esq_in2 = 1; //frente por defeito
+	uint8_t dir_in3 = 0, dir_in4 = 1; //frente por defeito
+	
+	if(vel_esq <0){
+		esq_in1 = 1;
+		esq_in2 = 0; //esquerda para trás
+	}
+	
+	if(vel_dir <0){
+		dir_in3 = 1;
+		dir_in4 = 0; //direita para trás
+	}
+	
+	motores_set_entradas(esq_in1,esq_in2,dir_in3,dir_in4);
+	
+    pwm_ref_esq = PWM_Roda(vel_esq, PWM_MIN_ESQ);
+    pwm_ref_dir = PWM_Roda(vel_dir, PWM_MIN_DIR);
 }
+
+// ---------------------- 7. FUNÇÕES PÚBLICAS ----------------------------------
 
 void PID_Direcao_Init(void)
 {
-	erro_anterior = 0;
-	integral = 0;
-	correcao_atual = 0;
-	ultimo_lado = 0;
-	amostras_perdida = 0;
-	Definir(0, 0);
+    erro_anterior    = 0;
+    integral         = 0;
+    correcao_atual   = 0;
+    ultimo_lado      = 0;
+    amostras_perdida = 0;
+    Definir(0, 0);
+}
+
+// Função auxiliar para testes de bancada / calibração de reta em malha aberta
+void PID_Direcao_Teste_RETA(void)
+{
+    Definir(VEL_BASE_ESQ, VEL_BASE_DIR);
 }
 
 void PID_Direcao_Update(void)
 {
-	// ---- Sem linha: pode ser uma falha entre sensores, um canto ou o fim ----
-	if (estado_linha == LINHA_PERDIDA)
-	{
-		if (amostras_perdida < 255) amostras_perdida++;
+    // ---- Caso A: Linha perdida (falha, canto agudo ou fim de pista) ----
+    if (estado_linha == LINHA_PERDIDA)
+    {
+        if (amostras_perdida < 255)
+            amostras_perdida++;
 
-		if (amostras_perdida <= TOLERANCIA_PERDA)
-			return;
+        //1. Pequena tolerância: Nos primeiros 100 ms mantém o último comando (ignora pequenas falhas na fita)
+        if (amostras_perdida <= TOLERANCIA_PERDA)
+            return;
 
-		integral = 0;                     // a busca recomeça sem o erro acumulado
-		correcao_atual = 0;                       // continua como estava (em reta passa o buraco;
-			                              // num canto avança até o eixo chegar a ele)
+        // Passada a tolerância, limpa o histórico do PID e procura a linha
+        integral       = 0;
+        correcao_atual = 0;
 
-		if (amostras_perdida <= TEMPO_BUSCA && ultimo_lado > 0)
-			Definir(VEL_BUSCA, 0);        // procura a linha virando para a direita
-		else if (amostras_perdida <= TEMPO_BUSCA && ultimo_lado < 0)
-			Definir(0, VEL_BUSCA);        // ... ou para a esquerda
-		else
-			Definir(0, 0);                // não encontrou: pára
+		//2. Recua um pouco para voltar a detetar a linha que ficou para trás
+		if(amostras_perdida <=TEMPO_RECUO){
+			Definir(VEL_RECUO_ESQ,VEL_RECUO_DIR);
+		}
+		
+		//3. Se não apanhou a recuar, gira sobre o eixo para o último lado onde viu preto
+        if (amostras_perdida <= TEMPO_BUSCA)
+		{
+			if(ultimo_lado >0){
+				Definir(VEL_BUSCA_ESQ,VEL_RECUO_DIR);// procura virando à direita
+			}
+			else{
+				Definir(VEL_RECUO_ESQ,VEL_BUSCA_DIR); // procura virando à esquerda
+			}
+		}
+        else
+            Definir(0, 0);                // não encontrou após 2,5 s: pára
+
+        return;
+    }
+
+    // ---- Caso B: Leitura incoerente (ex: 101) ----
+    if (estado_linha == PADRAO_INVALIDO)
+        return;
+
+    // Se acabou de reencontrar a linha, evita pico no termo D
+    if (amostras_perdida > 0)
+    {
+        amostras_perdida = 0;
+        integral         = 0;   // garante que não entra com viés antigo
+        correcao_atual   = 0;   // começa limpo para não arrastar o comando anterior
+        erro_anterior    = erro_linha;
+    }
+
+    // ---- Caso C: Cruzamento / fita larga (os 3 sensores a preto) ----
+    if (estado_linha == INTERSEC)
+    {
+        erro_anterior  = 0;
+        integral       = 0;   // evita sair do cruzamento com viés acumulado
+        correcao_atual = 0;
+        Definir(VEL_BASE_ESQ, VEL_BASE_DIR);
+        return;
+    }
+
+    // ---- Caso D: Seguir a linha normalmente (PID) ----
+    int32_t erro = erro_linha;  // -2..+2 (positivo = linha à direita)
+
+    if (erro != 0)
+        ultimo_lado = (erro > 0) ? 1 : -1;
+	
+		
+	//Curva Fechada (erro = +-2): ação imeadiata, pára a roda de dentro
+	if(erro == 2){
+		ultimo_lado		= 1;
+		erro			= erro_anterior;
+		integral		= 0;
+		correcao_atual	= 0;
+		Definir(VEL_BUSCA_ESQ,0);
 		return;
 	}
-
-	// Leitura incoerente (101): ignora e mantém o último comando
-	if (estado_linha == PADRAO_INVALIDO)
-		return;
-
-	// Voltou a ver a linha
-	if (amostras_perdida)
-	{
-		erro_anterior = erro_linha;       // evita um pico no termo D
-		amostras_perdida = 0;
-	}
-
-	// Os três sensores em preto: cruzamento ou fita larga -> segue em frente
-	if (estado_linha == INTERSEC)
-	{
-		erro_anterior = 0;
-		correcao_atual = 0;
-		Definir(VEL_BASE_ESQ, VEL_BASE_DIR);
+	
+	if(erro == -2){
+		ultimo_lado		= -1;
+		erro			= erro_anterior;
+		integral		= 0;
+		correcao_atual	= 0;
+		Definir(0,VEL_BUSCA_DIR);
 		return;
 	}
+	
+	if(erro == 0){
+		if(integral>0) integral--;
+		else if (integral <0) integral ++;
+	}
+	
+	if(erro == -1 || erro == 1){
+		// Termo Integral com anti-windup
+		integral += erro;
+		if (integral >  INTEGRAL_MAX) integral =  INTEGRAL_MAX;
+		if (integral < -INTEGRAL_MAX) integral = -INTEGRAL_MAX;
+	}
+    
+    // Cálculo dos três termos (em escala x1000)
+    int32_t termo_P = KP * erro;
+    int32_t termo_I = KI * integral;
+    int32_t termo_D = KD * (erro - erro_anterior);
+    erro_anterior = erro;
 
-	// ---- Seguir a linha ----
-	int32_t erro = erro_linha;            // -2..+2, positivo = linha à direita
+    // Soma, arredonda e volta à escala normal (0..255)
+    int32_t soma = termo_P + termo_I + termo_D;
+    int32_t alvo = (soma + (soma >= 0 ? ESCALA / 2 : -ESCALA / 2)) / ESCALA;
 
-	if (erro != 0)
-		ultimo_lado = (erro > 0) ? 1 : -1;
+    // Limita a correção máxima (saturação)
+    if (alvo >  CORRECAO_MAX) alvo =  CORRECAO_MAX;
+    if (alvo < -CORRECAO_MAX) alvo = -CORRECAO_MAX;
 
-	// Integral: soma dos erros, limitada para não "encher" (anti-windup)
-	integral += erro;
-	if (integral >  INTEGRAL_MAX) integral =  INTEGRAL_MAX;
-	if (integral < -INTEGRAL_MAX) integral = -INTEGRAL_MAX;
+    // Suaviza a variação (rampa / slew-rate limiter)
+    int32_t delta = alvo - correcao_atual;
+    if (delta >  PASSO_CORRECAO) delta =  PASSO_CORRECAO;
+    if (delta < -PASSO_CORRECAO) delta = -PASSO_CORRECAO;
+    correcao_atual += delta;
 
-	// Os três termos, ainda x1000
-	int32_t termo_P = KP * erro;
-	int32_t termo_I = KI * integral;
-	int32_t termo_D = KD * (erro - erro_anterior);
-	erro_anterior = erro;
-
-	// Soma, volta à escala normal (com arredondamento) e limita
-	int32_t soma = termo_P + termo_I + termo_D;
-	int32_t alvo = (soma + (soma >= 0 ? ESCALA / 2 : -ESCALA / 2)) / ESCALA;
-	if (alvo >  CORRECAO_MAX) alvo =  CORRECAO_MAX;
-	if (alvo < -CORRECAO_MAX) alvo = -CORRECAO_MAX;
-
-	// A correção aplicada aproxima-se do alvo no máximo PASSO_CORRECAO por ciclo
-	int32_t delta = alvo - correcao_atual;
-	if (delta >  PASSO_CORRECAO) delta =  PASSO_CORRECAO;
-	if (delta < -PASSO_CORRECAO) delta = -PASSO_CORRECAO;
-	correcao_atual += delta;
-	int32_t correcao = correcao_atual;
-
-	// Correção positiva: virar à direita (esquerda mais rápida, direita mais lenta)
-	Definir(VEL_BASE_ESQ + (int16_t)correcao, VEL_BASE_DIR - (int16_t)correcao);
+    // Aplica às duas rodas (correção positiva = virar à direita
+			
+	// Correção positiva = virar à direita (acelera esq., abranda dir.)
+	Definir(VEL_BASE_ESQ + (int16_t)correcao_atual,VEL_BASE_DIR - (int16_t)correcao_atual);
 }

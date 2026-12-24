@@ -2,14 +2,13 @@
 #include "pinout.h"
 #include "sonar.h"
 #include <avr/interrupt.h>
-#include <util/atomic.h>
 
 #if (F_CPU == 12000000UL)
 #define TRIG_PULSE_TICKS 16 //16 * 0,667us = 10,67us
-#define TICKS_PARA_US(t) ((uint16_t)(((uint32_t)(t) * 2) / 3))
+#define TIME_TICK 2/3
 #elif (F_CPU == 8000000UL)
 #define TRIG_PULSE_TICKS 11 //11 * 1us = 11us
-#define TICKS_PARA_US(t) (t)
+#define  TIME_TICK 1
 #else
 #error "Unsupported F_CPU value"
 #endif
@@ -17,6 +16,11 @@
 static volatile uint16_t ticks = 0;
 static volatile uint8_t flag_echo = 0;
 static volatile uint16_t ultimo_tempo = 0;
+
+#define DIST_VALIDA_MIN   2     // cm: abaixo disto o HC-SR04 não mede com fiabilidade (0 = sem medida)
+#define DIST_PARAR        10    // cm: obstáculo mais perto do que isto -> parar
+#define DIST_RETOMAR      13    // cm: só volta a andar acima disto (evita pára-arranca)
+#define DEBUG_SERIE       0     // 1 = envia sensores, erro, PWM e distância pela porta série
 
 void timer1_sonar_inic(void){
 	TCCR1A = 0;
@@ -50,19 +54,26 @@ void sonar_trigger(void){
 
 uint16_t sonar_ticks(void){
 	if(flag_echo){
-		uint16_t copia;
-		ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
-			copia = ticks;
-			flag_echo = 0;
-		}
-		ultimo_tempo = TICKS_PARA_US(copia);
+		flag_echo = 0;
+		ultimo_tempo = (uint32_t)ticks*TIME_TICK;
+		return ticks*TIME_TICK;
 	}
 	return ultimo_tempo;
 }
 
 uint16_t sonar_distance_cm(void){
 	uint32_t t = sonar_ticks();
-	return (t*343)/20000; // Velocidade do som = 343,42 m/s 
+	return (t*343)/20000; // Velocidade do som = 343,42 m/s
+}
+
+
+// Decide se há obstáculo, a partir da distância medida e do estado atual
+uint8_t Atualiza_Obstaculo(uint8_t atual, uint16_t dist)
+{
+	if (dist < DIST_VALIDA_MIN) return atual;   // sem medida válida: não muda nada
+	if (dist < DIST_PARAR)      return 1;       // demasiado perto: pára
+	if (dist >= DIST_RETOMAR)   return 0;       // livre: pode andar
+	return atual;                               // zona intermédia: mantém o estado
 }
 
 ISR(INT0_vect){

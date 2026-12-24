@@ -16,7 +16,7 @@ void sonar_trigger(void);
 void timer1_sonar_inic(void);
 uint16_t sonar_ticks(void);
 uint16_t sonar_distance_cm(void);
-
+uint8_t Atualiza_Obstaculo(uint8_t atual, uint16_t dist);
 
 
 #endif /* SONAR_H_ */
