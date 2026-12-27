@@ -1,0 +1,2069 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LABSIS 2026 — AGV Seguidor de Linha (ATmega328P)</title>
+  <style>
+    :root {
+      --primary: #0077cc;
+      --primary-dark: #005599;
+      --accent: #00b4d8;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    /* Cabeçalho (Estrutura LABSIS) */
+    header#inicio {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary) 60%, var(--accent));
+      color: #fff;
+      padding: 2.5rem 1.5rem 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    header::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 85% 20%, rgba(255,255,255,0.16), transparent 45%);
+      pointer-events: none;
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 2rem;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+    .title-block h1 {
+      font-size: clamp(1.8rem, 3.2vw, 2.6rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      border-bottom: 2px solid rgba(255,255,255,0.35);
+      padding-bottom: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    .authors-title {
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      opacity: 0.9;
+      margin-bottom: 0.5rem;
+      font-weight: 700;
+    }
+    .authors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.6rem 1.5rem;
+      font-size: 0.98rem;
+    }
+    .author-card {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 10px;
+      padding: 0.55rem 0.9rem;
+      backdrop-filter: blur(6px);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+    .author-card a { color: #e0f2fe; text-decoration: none; font-weight: 500; }
+    .author-card a:hover { text-decoration: underline; }
+
+    .labsis-badge {
+      text-align: center;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 14px;
+      padding: 1rem 1.4rem;
+      min-width: 170px;
+      backdrop-filter: blur(8px);
+    }
+    .labsis-badge img {
+      max-width: 140px;
+      height: auto;
+      display: block;
+      margin: 0 auto 0.4rem;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.9);
+      padding: 4px;
+    }
+    .labsis-badge .uc { font-size: 1.45rem; font-weight: 800; letter-spacing: 0.06em; }
+    .labsis-badge .year { font-size: 1rem; opacity: 0.92; font-weight: 600; }
+
+    /* Barra de navegação sticky */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .nav-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem;
+      padding: 0.5rem 1rem;
+    }
+    nav a {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+    }
+    nav a:hover, nav a.active {
+      background: var(--primary);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    /* Container principal */
+    main {
+      max-width: 1120px;
+      margin: 2rem auto;
+      padding: 0 1.25rem 3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    /* Bloco de Vídeo */
+    .video-banner {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .video-placeholder {
+      position: relative;
+      max-width: 780px;
+      margin: 0 auto;
+      aspect-ratio: 16 / 9;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #cbd5e1;
+      border: 2px dashed #475569;
+      overflow: hidden;
+      padding: 1.5rem;
+    }
+    .video-placeholder video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 10px;
+      display: none;
+    }
+    .play-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(0, 180, 216, 0.2);
+      border: 2px solid var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 1.6rem;
+      color: #fff;
+      margin-bottom: 0.9rem;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 180, 216, 0.45); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 14px rgba(0, 180, 216, 0); }
+    }
+
+    /* Secções com animação de entrada */
+    section {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    section.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .section-header {
+      background: linear-gradient(90deg, var(--primary), #0ea5e9);
+      color: #fff;
+      padding: 0.9rem 1.4rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .section-header h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .back-top {
+      color: #e0f2fe;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(255,255,255,0.16);
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      transition: background 0.2s;
+    }
+    .back-top:hover { background: rgba(255,255,255,0.3); }
+    .section-body { padding: 1.5rem; }
+    .section-body p + p { margin-top: 0.85rem; }
+    .section-body h3 {
+      margin: 1.4rem 0 0.7rem;
+      color: var(--primary-dark);
+      font-size: 1.08rem;
+    }
+
+    /* Grelha de cartões de Arquitetura */
+    .arch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .arch-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 1rem;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .arch-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(0, 119, 204, 0.12);
+    }
+    .arch-card h4 { color: var(--primary-dark); margin-bottom: 0.35rem; font-size: 0.98rem; }
+    .arch-card p { font-size: 0.88rem; color: var(--muted); }
+
+    /* Tabelas */
+    .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 0.7rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: #eff6ff;
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+    tbody tr:hover { background: #f8fafc; }
+
+    /* Galeria de fotos do desenvolvimento */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.15rem;
+      margin-top: 0.85rem;
+    }
+    .photo-card {
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f1f5f9;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .photo-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 26px rgba(0, 119, 204, 0.22);
+    }
+    .photo-slot {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      background: #1e293b;
+    }
+    .photo-slot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.3s ease;
+    }
+    .photo-card:hover .photo-slot img {
+      transform: scale(1.05);
+    }
+    .photo-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(15, 23, 42, 0.86);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 0.22rem 0.58rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-family: "Consolas", "Fira Code", monospace;
+      font-weight: 600;
+      backdrop-filter: blur(4px);
+    }
+    .photo-info {
+      padding: 0.95rem 1rem 1.05rem;
+      text-align: left;
+      flex: 1;
+    }
+    .section-body .photo-info h3 {
+      color: #f8fafc;
+      font-size: 0.98rem;
+      margin: 0 0 0.35rem;
+      font-weight: 700;
+    }
+    .photo-info p {
+      color: #94a3b8;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    /* Lightbox (ecrã inteiro ao clicar na foto) */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 1.5rem;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 78vh;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      object-fit: contain;
+    }
+    .lightbox-caption {
+      margin-top: 0.9rem;
+      color: #e2e8f0;
+      text-align: center;
+      max-width: 720px;
+    }
+    .lightbox-caption strong { display: block; font-size: 1.05rem; color: #38bdf8; margin-bottom: 0.2rem; }
+    .lightbox-caption span { font-size: 0.9rem; color: #cbd5e1; }
+    .lightbox-close {
+      position: absolute;
+      top: 18px;
+      right: 24px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      width: 42px;
+      height: 42px;
+      font-size: 1.5rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.2s;
+    }
+    .lightbox-close:hover { background: var(--primary); }
+    .lightbox-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      width: 46px;
+      height: 46px;
+      font-size: 1.4rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background 0.2s;
+    }
+    .lightbox-nav:hover { background: var(--primary); }
+    .lightbox-prev { left: 20px; }
+    .lightbox-next { right: 20px; }
+
+    /* Separadores de Código .c */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0.9rem 0 0;
+    }
+    .tab-btn {
+      background: #e2e8f0;
+      border: none;
+      color: var(--text);
+      padding: 0.45rem 0.9rem;
+      border-radius: 8px 8px 0 0;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active { background: var(--code-bg); color: #38bdf8; }
+    .code-panel {
+      display: none;
+      position: relative;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 0 10px 10px 10px;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+    .code-panel.active { display: block; }
+    .copy-btn {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.6rem;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 0.28rem 0.65rem;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+    pre { font-family: "Consolas", "Fira Code", monospace; font-size: 0.84rem; line-height: 1.5; }
+
+    /* Simulador Interativo PID */
+    .sim-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1rem;
+    }
+    .sim-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1rem;
+    }
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    .ctrl input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .sim-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+      margin-bottom: 0.9rem;
+    }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.45rem 0.95rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--primary-dark); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+    canvas#pidCanvas {
+      width: 100%;
+      height: 240px;
+      background: #0f172a;
+      border-radius: 10px;
+      display: block;
+    }
+    .sim-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.6rem;
+      margin-top: 0.8rem;
+    }
+    .metric {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.7rem;
+      font-size: 0.82rem;
+    }
+    .metric strong { display: block; font-size: 1rem; color: var(--primary-dark); }
+
+    /* Badge de nota */
+    .note {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      padding: 0.8rem 1rem;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      margin-top: 1rem;
+    }
+
+    /* Referências */
+    .ref-list { list-style: none; display: flex; flex-direction: column; gap: 0.7rem; font-size: 0.93rem; }
+    .ref-list li { padding-left: 2.1rem; position: relative; }
+    .ref-list li span.num {
+      position: absolute; left: 0; top: 0;
+      font-weight: 700; color: var(--primary-dark);
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 720px) {
+      .header-inner { grid-template-columns: 1fr; text-align: center; }
+      .labsis-badge { margin: 0 auto; }
+      .lightbox-prev { left: 8px; }
+      .lightbox-next { right: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CABEÇALHO (Estrutura LABSIS) -->
+  <header id="inicio">
+    <div class="header-inner">
+      <div class="title-block">
+        <h1>AGV Seguidor de Linha com Controlo PID em Ponto Fixo</h1>
+        <div class="authors-title">Autores</div>
+        <div class="authors-grid">
+          <div class="author-card">
+            <span><strong>Miguel Rodrigues</strong> (Nº 1241946)</span>
+            <a href="mailto:1241946@isep.ipp.pt">1241946@isep.ipp.pt</a>
+          </div>
+          <div class="author-card">
+            <span><strong>Rian Nantes</strong> (Nº 1240717)</span>
+            <a href="mailto:1240717@isep.ipp.pt">1240717@isep.ipp.pt</a>
+          </div>
+        </div>
+      </div>
+      <div class="labsis-badge">
+        <img src="image002.jpg" alt="Logo ISEP" onerror="this.style.display='none'" />
+        <div class="uc">LABSIS</div>
+        <div class="year">2026</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVEGAÇÃO -->
+  <nav>
+    <div class="nav-inner">
+      <a href="#introducao">Introdução</a>
+      <a href="#arquitetura">Arquitetura</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#software">Software</a>
+      <a href="#resultados">Resultados</a>
+      <a href="#conclusoes">Conclusões</a>
+      <a href="#referencias">Referências</a>
+    </div>
+  </nav>
+
+  <main>
+    <!-- VÍDEO -->
+    <div class="video-banner">
+      <div class="video-placeholder">
+        <div class="play-icon">&#9654;</div>
+        <p><strong>Vídeo de Demonstração do AGV</strong></p>
+        <p style="font-size:0.85rem; margin-top:0.35rem; color:#94a3b8;">
+          Quando o vídeo estiver pronto, grava-o nesta mesma pasta como <code>video01.mp4</code> e substitui este placeholder.
+        </p>
+        <!-- <video controls src="video01.mp4"></video> -->
+      </div>
+    </div>
+
+    <!-- INTRODUÇÃO -->
+    <section id="introducao">
+      <div class="section-header">
+        <h2>Introdução</h2>
+        <a class="back-top" href="#inicio">Início &uarr;</a>
+      </div>
+      <div class="section-body">
+        <p>
+          O presente trabalho descreve o projeto, montagem e programação de um veículo guiado automaticamente
+          (<strong>AGV</strong>) seguidor de linha, desenvolvido no âmbito da unidade curricular de
+          <strong>Laboratório de Sistemas (LABSIS)</strong>.
+        </p>
+        <p>
+          O sistema tem como base um microcontrolador <strong>ATmega328P</strong> a 12&nbsp;MHz montado numa PCB própria,
+          capaz de navegar autonomamente sobre uma fita preta usando três sensores infravermelhos, desviar/parar perante
+          obstáculos com recurso a um sensor ultrassónico <strong>HC-SR04</strong>, monitorizar a velocidade das rodas
+          através de <em>encoders</em> óticos e iniciar operação segura mediante pressão de 5&nbsp;segundos num botão dedicado.
+        </p>
+      </div>
+    </section>
+
+    <!-- ARQUITETURA -->
+    <section id="arquitetura">
+      <div class="section-header">
+        <h2>Arquitetura</h2>
+        <a class="back-top" href="#inicio">Início &uarr;</a>
+      </div>
+      <div class="section-body">
+        <p>
+          A arquitetura do AGV está organizada de forma modular, separando a aquisição de sensores, a temporização,
+          o controlo de direção e o acionamento dos motores:
+        </p>
+        <div class="arch-grid">
+          <div class="arch-card">
+            <h4>Unidade de Processamento</h4>
+            <p>ATmega328P standalone com cristal de 12&nbsp;MHz e proteção contra inversão de polaridade.</p>
+          </div>
+          <div class="arch-card">
+            <h4>Base de Tempo (Timer2)</h4>
+            <p>Modo CTC (1500&nbsp;Hz) gerando flags precisas de 10&nbsp;ms (PID), 20&nbsp;ms, 50&nbsp;ms e 100&nbsp;ms (sonar/RPM/botão).</p>
+          </div>
+          <div class="arch-card">
+            <h4>Controlo PID (x1000)</h4>
+            <p>Aritmética inteira em ponto fixo (sem <code>float</code>) a cada 10&nbsp;ms com <em>anti-windup</em> e tratamento de curva fechada.</p>
+          </div>
+          <div class="arch-card">
+            <h4>Segurança &amp; Estado</h4>
+            <p>Botão em PD3 (5&nbsp;s para ativar), LED 1&nbsp;Hz em PB1 e sonar HC-SR04 com histerese (10–13&nbsp;cm).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HARDWARE -->
+    <section id="hardware">
+      <div class="section-header">
+        <h2>Hardware</h2>
+        <a class="back-top" href="#inicio">Início &uarr;</a>
+      </div>
+      <div class="section-body">
+        <h3>Tabela de Componentes Utilizados</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Componente</th>
+                <th>Qtd.</th>
+                <th>Função no AGV</th>
+                <th>Ligação / Notas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ATmega328P + Cristal 12&nbsp;MHz</td>
+                <td>1</td>
+                <td>Microcontrolador principal</td>
+                <td>PCB própria de face simples</td>
+              </tr>
+              <tr>
+                <td>Ponte H L298N</td>
+                <td>1</td>
+                <td>Acionamento bidirecional dos motores DC</td>
+                <td>Controlo por PWM + entradas IN1..IN4</td>
+              </tr>
+              <tr>
+                <td>Motores DC com redutora e rodas</td>
+                <td>2</td>
+                <td>Tração diferencial</td>
+                <td>Roda esq. com maior atrito mecânico (em otimização)</td>
+              </tr>
+              <tr>
+                <td>Sensores IR CNY70</td>
+                <td>3</td>
+                <td>Deteção da linha preta (esq., centro, dir.)</td>
+                <td>Leitura via ADC (<code>erro</code> de -2 a +2)</td>
+              </tr>
+              <tr>
+                <td>Sensor Ultrassónico HC-SR04</td>
+                <td>1</td>
+                <td>Deteção de obstáculos</td>
+                <td>Timer1 + interrupção <code>INT0</code> (histerese 10–13&nbsp;cm)</td>
+              </tr>
+              <tr>
+                <td>Encoders óticos</td>
+                <td>2</td>
+                <td>Medição de RPM e deteção de encravamento</td>
+                <td><code>PC3</code> / <code>PC4</code> (<code>PCINT11</code> e <code>PCINT12</code>)</td>
+              </tr>
+              <tr>
+                <td>Botão de arranque (PD3) + LED 1&nbsp;Hz (PB1)</td>
+                <td>1 + 1</td>
+                <td>Ativação segura (5&nbsp;s) e sinalização de estado</td>
+                <td>Aceso em espera; pisca a 1&nbsp;Hz quando ativo</td>
+              </tr>
+              <tr>
+                <td>Botão de Reset (PD2)</td>
+                <td>1</td>
+                <td>Reinicialização do microcontrolador</td>
+                <td>Ligado a <code>RESET</code> do ATmega328P</td>
+              </tr>
+              <tr>
+                <td>Regulador de tensão LM7805</td>
+                <td>1</td>
+                <td>Conversão de 7,4&nbsp;V para +5&nbsp;V</td>
+                <td>Entrada Vin = 7,4&nbsp;V (2x Li-ion 18650)</td>
+              </tr>
+              <tr>
+                <td>MOSFET Canal P (IRF5305)</td>
+                <td>1</td>
+                <td>Proteção contra inversão de polaridade</td>
+                <td>Na entrada de alimentação da PCB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Fotos do Desenvolvimento do Projeto</h3>
+        <div class="gallery-grid">
+
+          <!-- 1. Estrutura Base do AGV -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_estrutura.jpg" alt="Estrutura mecânica do AGV sem fios nem breadboard"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=AGV_estrutura.jpg';" />
+              <div class="photo-badge">01 · Estrutura Base</div>
+            </div>
+            <div class="photo-info">
+              <h3>Estrutura do AGV</h3>
+              <p>Chassi nu com motores DC, rodas e fixações mecânicas, antes da montagem do circuito elétrico.</p>
+            </div>
+          </div>
+
+          <!-- 2. Placa de Sensores Infravermelhos -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="Sensores_placa.jpg" alt="Placa de sensores infravermelhos CNY70"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=Sensores_placa.jpg';" />
+              <div class="photo-badge">02 · Placa de Sensores</div>
+            </div>
+            <div class="photo-info">
+              <h3>Placa de Sensores Infravermelhos</h3>
+              <p>Barra frontal desenvolvida à medida com os 3 sensores CNY70 e respetivas resistências para leitura analógica via ADC.</p>
+            </div>
+          </div>
+
+          <!-- 3. AGV de Testes em Breadboard -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_breadboard.jpg" alt="AGV de testes montado com breadboard"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_breadboard.jpg';" />
+              <div class="photo-badge">03 · Protótipo em Breadboard</div>
+            </div>
+            <div class="photo-info">
+              <h3>AGV de Testes em Breadboard</h3>
+              <p>Versão preliminar para testes de bancada e validação dos circuitos e código C antes da passagem para a PCB definitiva.</p>
+            </div>
+          </div>
+
+          <!-- 4. Esquema Elétrico -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_esquemático.jpg" alt="Esquemático elétrico do AGV no KiCad"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/22d3ee?text=AGV_esquemático.jpg';" />
+              <div class="photo-badge">04 · Esquemático</div>
+            </div>
+            <div class="photo-info">
+              <h3>Esquemático Elétrico</h3>
+              <p>Blocos de alimentação 7,4&nbsp;V &rarr; +5&nbsp;V (LM7805 + proteção IRF9540N + BAT_SENSE), ATmega328P @ 12&nbsp;MHz com desacoplamento, botões e LED, e ligações aos CNY70, sonar, encoders, Bluetooth e L298N.</p>
+            </div>
+          </div>
+
+          <!-- 5. PCB no KiCad -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_PCB.jpg" alt="Layout da PCB no KiCad"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_PCB.jpg';" />
+              <div class="photo-badge">05 · PCB KiCad</div>
+            </div>
+            <div class="photo-info">
+              <h3>Layout da PCB no KiCad</h3>
+              <p>Desenho de face simples com trilhas de alimentação reforçadas, separação de sinais e espaçamento adequado à corrosão.</p>
+            </div>
+          </div>
+
+          <!-- 6. Placa PCB Pistas de Cobre -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="pcb_cobre.jpg" alt="PCB Face Simples em Cobre"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=pcb_cobre.jpg';" />
+              <div class="photo-badge">06 · Pistas de Cobre</div>
+            </div>
+            <div class="photo-info">
+              <h3>Placa PCB (Lado do Cobre)</h3>
+              <p>Placa fabricada e limpa após corrosão, com trilhas contínuas e ilhas definidas para os componentes Through-Hole.</p>
+            </div>
+          </div>
+
+          <!-- 7. PCB Soldada -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="pcb_soldada.jpg" alt="PCB com componentes soldados"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=pcb_soldada.jpg';" />
+              <div class="photo-badge">07 · PCB Soldada</div>
+            </div>
+            <div class="photo-info">
+              <h3>PCB Soldada</h3>
+              <p>Suporte DIP-28, cristal de 12&nbsp;MHz com condensadores de carga, botões táteis, regulador de tensão e LED de estado em PB1.</p>
+            </div>
+          </div>
+
+          <!-- 8. Montagem Final do AGV -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_pista.jpg" alt="Integração da PCB no chassis final do AGV"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_pista.jpg';" />
+              <div class="photo-badge">08 · Montagem Final</div>
+            </div>
+            <div class="photo-info">
+              <h3>Tudo Montado no Carro</h3>
+              <p>Placa fixada no chassis superior com o ATmega328P @ 12&nbsp;MHz, alimentação por borne e chicotes ligados aos periféricos.</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- SOFTWARE -->
+    <section id="software">
+      <div class="section-header">
+        <h2>Software</h2>
+        <a class="back-top" href="#inicio">Início &uarr;</a>
+      </div>
+      <div class="section-body">
+        <p>
+          O firmware foi escrito em <strong>C (AVR-GCC)</strong> de forma modular. Utiliza os separadores abaixo para
+          inserir e consultar todos os ficheiros <code>.c</code> do projeto.
+        </p>
+
+        <div class="tabs" id="codeTabs">
+          <button class="tab-btn active" data-tab="tab-main">main.c</button>
+          <button class="tab-btn" data-tab="tab-pid">pid_direcao.c</button>
+          <button class="tab-btn" data-tab="tab-timer2">timer2.c</button>
+          <button class="tab-btn" data-tab="tab-sonar">sonar.c</button>
+          <button class="tab-btn" data-tab="tab-encoders">encoders.c</button>
+          <button class="tab-btn" data-tab="tab-sensores">sensores.c</button>
+          <button class="tab-btn" data-tab="tab-motores">motores.c</button>
+        </div>
+
+        <div class="code-panel active" id="tab-main">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include &lt;avr/interrupt.h&gt;
+#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+#include "pinout.h"
+#include "timer1.h"
+#include "timer2.h"
+#include "sonar.h"
+#include "sensores.h"
+#include "usart.h"
+#include "encoders.h"
+#include "motores.h"
+#include "pid_direcao.h"
+
+#define TEMPO_START_100ms 50
+uint8_t sistema_ativo = 0;
+uint8_t contador_btn = 0;
+uint8_t contador_led = 0;
+
+uint16_t RPM_left = 0;
+uint16_t RPM_right = 0;
+uint16_t sonar_distance = 0;
+uint8_t obstaculo = 0;   // 1 = há obstáculo e os motores ficam parados
+
+int main(void)
+{
+    char msg[100];
+    DDRD &amp;= ~(1 &lt;&lt; PIN_BTN_START);
+    PORTD |= (1 &lt;&lt; PIN_BTN_START);
+    PORTB |= (1 &lt;&lt; PIN_LED_1HZ);
+
+    timer1_sonar_inic();
+    timer2_inic();
+    usart_inic();
+    encoders_init();
+    sonar_init();
+    ADC_Init();
+    motores_init();
+    PID_Direcao_Init();
+    PID_Direcao_Teste_RETA();
+
+    // Motores configurados para avançar no pid_direcao
+    sei();
+
+    while (1)
+    {
+        // Aquisição dos sensores e controlo de direção a cada 10 ms
+        if (timer2_10ms())
+        {
+            if (sistema_ativo == 0)
+            {
+                motores_set_pwm(0, 0);
+            }
+            else
+            {
+                if (obstaculo)
+                {
+                    motores_set_pwm(0, 0);
+                    PID_Direcao_Init();
+                }
+                else
+                {
+                    // Ler os três sensores e classificar preto/branco
+                    Sensores_Read();
+
+                    // Calcular o erro e identificar o estado da linha
+                    Calcular_Erro_Linha();
+
+                    // Calcular a correção de direção
+                    PID_Direcao_Update();
+
+                    // Aplicar os duty-cycles aos motores
+                    motores_set_pwm((uint8_t)(pwm_ref_esq), (uint8_t)(pwm_ref_dir));
+                }
+            }
+        }
+
+        if (timer2_20ms())
+        {
+            // encoders_calcula_rpm();
+        }
+
+        if (timer2_100ms())
+        {
+            if (!sistema_ativo)
+            {
+                PORTB |= (1 &lt;&lt; PIN_LED_1HZ);
+
+                if (!(PIND &amp; (1 &lt;&lt; PIN_BTN_START)))
+                {
+                    contador_btn++;
+                    if (contador_btn &gt;= TEMPO_START_100ms)
+                    {
+                        sistema_ativo = 1;
+                        contador_btn = 0;
+                        contador_led = 0;
+                    }
+                }
+                else
+                {
+                    contador_btn = 0;
+                }
+            }
+            else
+            {
+                contador_led++;
+                if (contador_led &gt;= 5)
+                {
+                    PORTB ^= (1 &lt;&lt; PIN_LED_1HZ);
+                    contador_led = 0;
+                }
+            }
+
+            encoders_calcula_rpm();
+            RPM_left = encoder_get_rpm_left();
+            RPM_right = encoder_get_rpm_right();
+            sonar_trigger();
+            sonar_distance = sonar_distance_cm();
+            obstaculo = Atualiza_Obstaculo(obstaculo, sonar_distance);
+
+            snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
+            usart_print(msg);
+        }
+    }
+}</code></pre>
+        </div>
+
+        <div class="code-panel" id="tab-pid">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;stdint.h&gt;
+
+#include "pid_direcao.h"
+#include "sensores.h"
+#include "motores.h"
+
+/* ============================================================================
+   Controlo de Direção do AGV (PID em ponto fixo)
+   ----------------------------------------------------------------------------
+- PWM final em valores normais (0..255)
+- Tempo de ciclo esperado: 10 ms (chamado dentro de timer2_10ms)
+- Fórmula base de cada roda: PWM = PWM_MIN + velocidade
+- Ganhos multiplicados por 1000 (ESCALA = 1000L) para evitar float no AVR
+   ============================================================================ */
+
+// ---------------------- 1. AJUSTES DE HARDWARE E VELOCIDADE ------------------
+
+// PWM mínimo para vencer o atrito estático de cada motor (valores calibrados)
+#define PWM_MIN_ESQ        94
+#define PWM_MIN_DIR        71
+
+// Velocidade em reta (PWM acima do mínimo)
+#define VEL_BASE_ESQ       31
+#define VEL_BASE_DIR       20
+
+// ---------------------- 2. GANHOS DO PID (x1000) -----------------------------
+
+#define ESCALA             1000L
+#define KP                 4000L    // 4,00 : reage ao desvio atual
+#define KI                 20L      // 0,02 : corrige desvios persistentes (ex: atrito não linear)
+#define KD                 7000L    // 7,00 : trava oscilações / reage à rapidez do erro
+
+#define INTEGRAL_MAX       150L     // limite do erro acumulado (anti-windup)
+
+// ---------------------- 3. LIMITES E SUAVIZAÇÃO ------------------------------
+
+// Fração máxima da velocidade base usada para correção (&lt; 100% = curva suave)
+#define CORRECAO_MAX_PCT   100
+#define VEL_BASE_MIN       ((VEL_BASE_ESQ &lt; VEL_BASE_DIR) ? VEL_BASE_ESQ : VEL_BASE_DIR)
+#define CORRECAO_MAX       (VEL_BASE_MIN * CORRECAO_MAX_PCT / 100)
+
+// Variação máxima de correção por ciclo de 10 ms (evita picos na fonte de 1,5 A)
+#define PASSO_CORRECAO     10
+
+// ---------------------- 4. TRATAMENTO DE LINHA PERDIDA -----------------------
+
+#define TOLERANCIA_PERDA   5		// 5 ciclos (50 ms) a manter o último comando
+#define TEMPO_BUSCA        250		// 250 ciclos (2,5 s) a procurar a linha antes de parar
+#define TEMPO_RECUO		   25		// até ao ciclo 25 (250ms a recuar para voltar à fita)
+#define VEL_RECUO_ESQ	   -25
+#define VEL_RECUO_DIR	   -20	
+#define VEL_BUSCA_ESQ      50       // velocidade da roda de fora durante a busca
+#define  VEL_BUSCA_DIR     40	
+
+// ---------------------- 5. VARIÁVEIS DO MÓDULO -------------------------------
+
+// Saídas globais (0..255) lidas pelo main.c para enviar a motores_set_pwm()
+int16_t pwm_ref_esq = 0;
+int16_t pwm_ref_dir = 0;
+
+// Estado interno do controlador
+static int32_t erro_anterior    = 0;  // erro do ciclo anterior (termo D)
+static int32_t integral         = 0;  // soma dos erros (termo I)
+static int32_t correcao_atual   = 0;  // correção aplicada com rampa de suavização
+static int8_t  ultimo_lado      = 0;  // -1 esquerda, +1 direita (para saber para onde procurar)
+static uint8_t amostras_perdida = 0;  // ciclos consecutivos sem ver a linha
+
+// ---------------------- 6. FUNÇÕES AUXILIARES --------------------------------
+
+// Converte uma velocidade (acima do mínimo) em PWM 0..255
+static int16_t PWM_Roda(int16_t velocidade, uint8_t pwm_min)
+{
+	if(velocidade == 0) return 0;
+	
+	if(velocidade &lt; 0) velocidade = -velocidade; //módulo para o cálculo PWM
+	
+	if(velocidade &lt; 10 &amp;&amp; velocidade &gt; 0) velocidade = 10;
+	
+    int16_t pwm = pwm_min + velocidade;
+    if (pwm &gt;= 255)
+        return 255;
+
+    return pwm;
+}
+
+// Atualiza as duas saídas globais de PWM
+static void Definir(int16_t vel_esq, int16_t vel_dir)
+{
+	uint8_t esq_in1 = 0, esq_in2 = 1; //frente por defeito
+	uint8_t dir_in3 = 0, dir_in4 = 1; //frente por defeito
+	
+	if(vel_esq &lt; 0){
+		esq_in1 = 1;
+		esq_in2 = 0; //esquerda para trás
+	}
+	
+	if(vel_dir &lt; 0){
+		dir_in3 = 1;
+		dir_in4 = 0; //direita para trás
+	}
+	
+	motores_set_entradas(esq_in1,esq_in2,dir_in3,dir_in4);
+	
+    pwm_ref_esq = PWM_Roda(vel_esq, PWM_MIN_ESQ);
+    pwm_ref_dir = PWM_Roda(vel_dir, PWM_MIN_DIR);
+}
+
+// ---------------------- 7. FUNÇÕES PÚBLICAS ----------------------------------
+
+void PID_Direcao_Init(void)
+{
+    erro_anterior    = 0;
+    integral         = 0;
+    correcao_atual   = 0;
+    ultimo_lado      = 0;
+    amostras_perdida = 0;
+    Definir(0, 0);
+}
+
+// Função auxiliar para testes de bancada / calibração de reta em malha aberta
+void PID_Direcao_Teste_RETA(void)
+{
+    Definir(VEL_BASE_ESQ, VEL_BASE_DIR);
+}
+
+void PID_Direcao_Update(void)
+{
+    // ---- Caso A: Linha perdida (falha, canto agudo ou fim de pista) ----
+    if (estado_linha == LINHA_PERDIDA)
+    {
+        if (amostras_perdida &lt; 255)
+            amostras_perdida++;
+
+        // 1. Pequena tolerância: mantém o último comando (ignora pequenas falhas na fita)
+        if (amostras_perdida &lt;= TOLERANCIA_PERDA)
+            return;
+
+        // Passada a tolerância, limpa o histórico do PID e procura a linha
+        integral       = 0;
+        correcao_atual = 0;
+
+		// 2. Recua um pouco para voltar a detetar a linha que ficou para trás
+		if(amostras_perdida &lt;= TEMPO_RECUO){
+			Definir(VEL_RECUO_ESQ,VEL_RECUO_DIR);
+		}
+		// 3. Se não apanhou a recuar, gira sobre o eixo para o último lado onde viu preto
+        else if (amostras_perdida &lt;= TEMPO_BUSCA)
+		{
+			if(ultimo_lado &gt; 0){
+				Definir(VEL_BUSCA_ESQ,VEL_RECUO_DIR);// procura virando à direita
+			}
+			else{
+				Definir(VEL_RECUO_ESQ,VEL_BUSCA_DIR); // procura virando à esquerda
+			}
+		}
+        else
+            Definir(0, 0);                // não encontrou após 2,5 s: pára
+
+        return;
+    }
+
+    // ---- Caso B: Leitura incoerente (ex: 101) ----
+    if (estado_linha == PADRAO_INVALIDO)
+        return;
+
+    // Se acabou de reencontrar a linha, evita pico no termo D
+    if (amostras_perdida &gt; 0)
+    {
+        amostras_perdida = 0;
+        integral         = 0;   // garante que não entra com viés antigo
+        correcao_atual   = 0;   // começa limpo para não arrastar o comando anterior
+        erro_anterior    = erro_linha;
+    }
+
+    // ---- Caso C: Cruzamento / fita larga (os 3 sensores a preto) ----
+    if (estado_linha == INTERSEC)
+    {
+        erro_anterior  = 0;
+        integral       = 0;   // evita sair do cruzamento com viés acumulado
+        correcao_atual = 0;
+        Definir(VEL_BASE_ESQ, VEL_BASE_DIR);
+        return;
+    }
+
+    // ---- Caso D: Seguir a linha normalmente (PID) ----
+    int32_t erro = erro_linha;  // -2..+2 (positivo = linha à direita)
+
+    if (erro != 0)
+        ultimo_lado = (erro &gt; 0) ? 1 : -1;
+	
+	// Curva Fechada (erro = +-2): ação imediata, pára a roda de dentro
+	if(erro == 2){
+		ultimo_lado		= 1;
+		erro_anterior	= erro;
+		integral		= 0;
+		correcao_atual	= 0;
+		Definir(VEL_BUSCA_ESQ,0);
+		return;
+	}
+	
+	if(erro == -2){
+		ultimo_lado		= -1;
+		erro_anterior	= erro;
+		integral		= 0;
+		correcao_atual	= 0;
+		Definir(0,VEL_BUSCA_DIR);
+		return;
+	}
+	
+	if(erro == 0){
+		if(integral &gt; 0) integral--;
+		else if (integral &lt; 0) integral++;
+	}
+	
+	if(erro == -1 || erro == 1){
+		// Termo Integral com anti-windup
+		integral += erro;
+		if (integral &gt;  INTEGRAL_MAX) integral =  INTEGRAL_MAX;
+		if (integral &lt; -INTEGRAL_MAX) integral = -INTEGRAL_MAX;
+	}
+    
+    // Cálculo dos três termos (em escala x1000)
+    int32_t termo_P = KP * erro;
+    int32_t termo_I = KI * integral;
+    int32_t termo_D = KD * (erro - erro_anterior);
+    erro_anterior = erro;
+
+    // Soma, arredonda e volta à escala normal (0..255)
+    int32_t soma = termo_P + termo_I + termo_D;
+    int32_t alvo = (soma + (soma &gt;= 0 ? ESCALA / 2 : -ESCALA / 2)) / ESCALA;
+
+    // Limita a correção máxima (saturação)
+    if (alvo &gt;  CORRECAO_MAX) alvo =  CORRECAO_MAX;
+    if (alvo &lt; -CORRECAO_MAX) alvo = -CORRECAO_MAX;
+
+    // Suaviza a variação (rampa / slew-rate limiter)
+    int32_t delta = alvo - correcao_atual;
+    if (delta &gt;  PASSO_CORRECAO) delta =  PASSO_CORRECAO;
+    if (delta &lt; -PASSO_CORRECAO) delta = -PASSO_CORRECAO;
+    correcao_atual += delta;
+
+	// Correção positiva = virar à direita (acelera esq., abranda dir.)
+	Definir(VEL_BASE_ESQ + (int16_t)correcao_atual, VEL_BASE_DIR - (int16_t)correcao_atual);
+}</code></pre>
+        </div>
+
+        <div class="code-panel" id="tab-timer2">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include &lt;avr/interrupt.h&gt;
+#include "pinout.h"
+#include "timer2.h"
+
+static volatile uint8_t contador_10ms = 0, contador_20ms = 0, contador_50ms = 0, contador_100ms = 0;
+
+static volatile uint8_t flag_10ms = 0, flag_20ms = 0, flag_50ms = 0, flag_100ms = 0;
+
+void timer2_inic(void){
+	
+	// PORTB -&gt; PB1 saída led 1Hz
+	DDRB |= (1 &lt;&lt; PIN_LED_1HZ);
+	PORTB &amp;= ~(1 &lt;&lt; PIN_LED_1HZ);
+	
+	// Cristal de 12MHz
+	// gerar uma base de tempo de T_ISR = 0,667ms
+	// f_ISR = 1500Hz
+	// 1500 interrupcoes corresponde a 1s
+	// 750 interrupcoes corresponde a 500ms perfeito para o led de 1Hz
+	// 500ms ligado e 500ms desligado
+	
+	TCCR2A = (1 &lt;&lt; WGM21); // Modo CTC
+	TCCR2B = (1 &lt;&lt; CS22);  // Prescaler de 64
+	TCNT2 = 0;
+	OCR2A = 124;
+	TIMSK2 = (1 &lt;&lt; OCIE2A); // Autorização de geração da interrupção do Timer 2
+}
+
+uint8_t timer2_10ms(void){
+	if(flag_10ms == 1){
+		flag_10ms = 0;
+		return 1;
+	}
+	return 0;
+}
+
+uint8_t timer2_20ms(void){
+	if(flag_20ms == 1){
+		flag_20ms = 0;
+		return 1;
+	}
+	return 0;
+}
+
+uint8_t timer2_50ms(void){
+	if(flag_50ms == 1){
+		flag_50ms = 0;
+		return 1;
+	}
+	return 0;
+}
+
+uint8_t timer2_100ms(void){
+	if(flag_100ms == 1){
+		flag_100ms = 0;
+		return 1;
+	}
+	return 0;
+}
+
+ISR(TIMER2_COMPA_vect){
+	contador_10ms++;	
+	
+	if(contador_10ms == 15){
+		flag_10ms = 1;
+		contador_10ms = 0;
+		contador_20ms++;
+		contador_50ms++;
+		contador_100ms++;
+	}
+	
+	if(contador_20ms == 2){
+		flag_20ms = 1;
+		contador_20ms = 0;
+	}
+	
+	if(contador_50ms == 5){
+		flag_50ms = 1;
+		contador_50ms = 0;
+	}
+	
+	if(contador_100ms == 10){
+		flag_100ms = 1;
+		contador_100ms = 0;
+	}
+}</code></pre>
+        </div>
+
+        <div class="code-panel" id="tab-sonar">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include "pinout.h"
+#include "sonar.h"
+#include &lt;avr/interrupt.h&gt;
+
+#if (F_CPU == 12000000UL)
+#define TRIG_PULSE_TICKS 16 // 16 * 0,667us = 10,67us
+#define TIME_TICK 2/3
+#elif (F_CPU == 8000000UL)
+#define TRIG_PULSE_TICKS 11 // 11 * 1us = 11us
+#define TIME_TICK 1
+#else
+#error "Unsupported F_CPU value"
+#endif
+
+static volatile uint16_t ticks = 0;
+static volatile uint8_t flag_echo = 0;
+static volatile uint16_t ultimo_tempo = 0;
+
+#define DIST_VALIDA_MIN   2     // cm: abaixo disto o HC-SR04 não mede com fiabilidade (0 = sem medida)
+#define DIST_PARAR        10    // cm: obstáculo mais perto do que isto -&gt; parar
+#define DIST_RETOMAR      13    // cm: só volta a andar acima disto (evita pára-arranca)
+#define DEBUG_SERIE       0     // 1 = envia sensores, erro, PWM e distância pela porta série
+
+void timer1_sonar_inic(void){
+	TCCR1A = 0;
+	TCCR1B = 0;
+	TCNT1 = 0;
+	TIMSK1 = 0;
+	TCCR1B = (1 &lt;&lt; CS11); // Prescaler 8
+}
+
+void sonar_init(void){
+	DDRD |= (1 &lt;&lt; PIN_SONAR_TRIG);
+	DDRD &amp;= ~(1 &lt;&lt; PIN_SONAR_ECHO);
+	PORTD &amp;= ~(1 &lt;&lt; PIN_SONAR_TRIG);
+	EICRA |= (1 &lt;&lt; ISC00);
+	EICRA &amp;= ~(1 &lt;&lt; ISC01);
+	EIMSK |= (1 &lt;&lt; INT0);
+	timer1_sonar_inic();
+}
+
+void sonar_trigger(void){
+	uint16_t t_inicio = TCNT1;
+	PORTD |= (1 &lt;&lt; PIN_SONAR_TRIG);
+
+	while((uint16_t)(TCNT1 - t_inicio) &lt; TRIG_PULSE_TICKS){
+		// Fica aqui durante o tempo do pulso de trigger
+	}
+
+	PORTD &amp;= ~(1 &lt;&lt; PIN_SONAR_TRIG);
+}
+
+uint16_t sonar_ticks(void){
+	if(flag_echo){
+		flag_echo = 0;
+		ultimo_tempo = (uint32_t)ticks * TIME_TICK;
+		return ultimo_tempo;
+	}
+	return ultimo_tempo;
+}
+
+uint16_t sonar_distance_cm(void){
+	uint32_t t = sonar_ticks();
+	return (t * 343) / 20000; // Velocidade do som = 343,42 m/s
+}
+
+// Decide se há obstáculo, a partir da distância medida e do estado atual
+uint8_t Atualiza_Obstaculo(uint8_t atual, uint16_t dist)
+{
+	if (dist &lt; DIST_VALIDA_MIN) return atual;   // sem medida válida: não muda nada
+	if (dist &lt; DIST_PARAR)      return 1;       // demasiado perto: pára
+	if (dist &gt;= DIST_RETOMAR)   return 0;       // livre: pode andar
+	return atual;                               // zona intermédia: mantém o estado
+}
+
+ISR(INT0_vect){
+	static uint16_t t1 = 0;
+	uint16_t t2 = 0;
+	if(PIND &amp; (1 &lt;&lt; PIN_SONAR_ECHO)){
+		t1 = TCNT1;
+	}
+	else{
+		t2 = TCNT1;
+		ticks = t2 - t1;
+		flag_echo = 1;
+	}
+}</code></pre>
+        </div>
+
+        <div class="code-panel" id="tab-encoders">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include &lt;avr/interrupt.h&gt;
+#include &lt;util/atomic.h&gt;
+#include "encoders.h"
+#include "pinout.h"
+
+static uint8_t estado_anterior = 0;
+
+volatile uint16_t pulsos_left = 0;
+volatile uint16_t pulsos_right = 0;
+
+volatile uint16_t rpm_left = 0;
+volatile uint16_t rpm_right = 0;
+
+// Inicialização dos encoders (PC3 e PC4 / PCINT11 e PCINT12)
+void encoders_init(void)
+{
+	// PC3 e PC4 como entradas
+	DDRC &amp;= ~((1 &lt;&lt; PIN_ENC_LEFT) | (1 &lt;&lt; PIN_ENC_RIGHT));
+
+	// Pull-ups internos habilitados
+	PORTC |= (1 &lt;&lt; PIN_ENC_LEFT) | (1 &lt;&lt; PIN_ENC_RIGHT);
+
+	// Lê o estado inicial antes de habilitar as interrupções
+	estado_anterior = PINC &amp; ((1 &lt;&lt; PIN_ENC_LEFT) | (1 &lt;&lt; PIN_ENC_RIGHT));
+
+	// Habilita grupo PCINT1 (PCINT8..PCINT14)
+	PCICR |= (1 &lt;&lt; PCIE1);
+
+	// Habilita interrupção nos pinos PC3 (PCINT11) e PC4 (PCINT12)
+	PCMSK1 |= (1 &lt;&lt; PCINT11) | (1 &lt;&lt; PCINT12);
+
+	// Limpa flag pendente
+	PCIFR = (1 &lt;&lt; PCIF1);
+}
+
+// Interrupção por mudança de estado (ambos os flancos) dos dois encoders
+ISR(PCINT1_vect)
+{
+	uint8_t estado_atual = PINC &amp; ((1 &lt;&lt; PIN_ENC_LEFT) | (1 &lt;&lt; PIN_ENC_RIGHT));
+	uint8_t alteracoes = estado_atual ^ estado_anterior;
+
+	// Encoder esquerdo (PC3)
+	if (alteracoes &amp; (1 &lt;&lt; PIN_ENC_LEFT))
+	{
+		pulsos_left++;
+	}
+
+	// Encoder direito (PC4)
+	if (alteracoes &amp; (1 &lt;&lt; PIN_ENC_RIGHT))
+	{
+		pulsos_right++;
+	}
+
+	estado_anterior = estado_atual;
+}
+
+// Calcula RPM a cada 100 ms (PPR = 40)
+void encoders_calcula_rpm(void)
+{
+	uint16_t pulsos_A;
+	uint16_t pulsos_B;
+
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+	{
+		pulsos_A = pulsos_left;
+		pulsos_B = pulsos_right;
+
+		pulsos_left = 0;
+		pulsos_right = 0;
+	}
+
+	// RPM = (pulsos * 60) / (PPR * T)
+	// PPR = 40 pulsos/volta, T = 100 ms = 0,10 s =&gt; 60 / (40 * 0,1) = 15
+	rpm_left = pulsos_A * 15;
+	rpm_right = pulsos_B * 15;
+}
+
+uint16_t encoder_get_rpm_left(void)
+{
+	uint16_t valor;
+
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+	{
+		valor = rpm_left;
+	}
+
+	return valor;
+}
+
+uint16_t encoder_get_rpm_right(void)
+{
+	uint16_t valor;
+
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+	{
+		valor = rpm_right;
+	}
+
+	return valor;
+}</code></pre>
+        </div>
+
+        <div class="code-panel" id="tab-sensores">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include &lt;avr/interrupt.h&gt;
+#include "pinout.h"
+#include "sensores.h"
+#include &lt;stdint.h&gt;
+
+// Limiares individuais dos sensores (medido experimentalmente)
+#define LIMIAR_ESQ      542
+#define LIMIAR_CENT     544
+#define LIMIAR_DIR      529
+
+// Estados dos sensores
+#define PRETO           1
+#define BRANCO          0
+
+// Leituras ADC
+uint16_t adc_esq;
+uint16_t adc_cent;
+uint16_t adc_dir;
+
+// Estados dos sensores
+uint8_t sensor_esq;
+uint8_t sensor_cent;
+uint8_t sensor_dir;
+
+// Erro de posição
+int8_t erro_linha = 0;
+
+// Estado da deteção
+uint8_t estado_linha = LINHA_OK;
+
+void ADC_Init(void)
+{
+	ADMUX = (1 &lt;&lt; REFS0); // Configuração da tensão de referência do ADC -&gt; AREF = AVCC = 5V
+
+	ADCSRA = (1 &lt;&lt; ADEN) |  // Ativa o ADC
+	         (1 &lt;&lt; ADPS2) | // Configuração do prescaler = 64
+	         (1 &lt;&lt; ADPS1);  // Configuração do prescaler = 64
+
+	DIDR0 = (1 &lt;&lt; ADC0D) |  // Desativação do buffer da entrada analógica de PC0
+	        (1 &lt;&lt; ADC1D) |  // Desativação do buffer da entrada analógica de PC1
+	        (1 &lt;&lt; ADC2D);   // Desativação do buffer da entrada analógica de PC2
+}
+
+uint16_t Read_ADC(uint8_t canal)
+{
+	ADMUX = (ADMUX &amp; 0xF0) | (canal &amp; 0x0F); // Seleção do canal do ADC
+
+	ADCSRA |= (1 &lt;&lt; ADSC); // Início da conversão
+
+	while (ADCSRA &amp; (1 &lt;&lt; ADSC)); // Espera até que a conversão acabe (ADSC = 0)
+
+	return ADC; // Retorna o valor HIGH e LOW do ADC -&gt; ADCH &amp; ADCL (0 - 1023)
+}
+
+void Sensores_Read(void)
+{
+	// Aquisição ADC
+	adc_esq  = Read_ADC(0);
+	adc_cent = Read_ADC(1);
+	adc_dir  = Read_ADC(2);
+
+	// Classificação dos sensores
+	sensor_esq = (adc_esq &lt; LIMIAR_ESQ) ? PRETO : BRANCO;
+	sensor_cent = (adc_cent &lt; LIMIAR_CENT) ? PRETO : BRANCO;
+	sensor_dir = (adc_dir &lt; LIMIAR_DIR) ? PRETO : BRANCO;
+}
+
+void Calcular_Erro_Linha(void)
+{
+	uint8_t padrao;
+
+	// Construção do padrão binário
+	padrao = (sensor_esq &lt;&lt; 2) | (sensor_cent &lt;&lt; 1) | sensor_dir;
+
+	switch (padrao)
+	{
+		case 0b100: // Torto para a direita
+			erro_linha = -2;
+			estado_linha = LINHA_OK;
+			break;
+
+		case 0b110: // Deslocado para a direita
+			erro_linha = -1;
+			estado_linha = LINHA_OK;
+			break;
+
+		case 0b010: // Centrado
+			erro_linha = 0;
+			estado_linha = LINHA_OK;
+			break;
+
+		case 0b011: // Deslocado para a esquerda
+			erro_linha = 1;
+			estado_linha = LINHA_OK;
+			break;
+
+		case 0b001: // Torto para a esquerda
+			erro_linha = 2;
+			estado_linha = LINHA_OK;
+			break;
+
+		case 0b111: // Os três sensores detetam preto
+			erro_linha = 0;
+			estado_linha = INTERSEC;
+			break;
+
+		case 0b000: // Nenhum sensor deteta a linha
+			estado_linha = LINHA_PERDIDA;
+			break;
+
+		case 0b101: // Padrão não definido na calibração
+			estado_linha = PADRAO_INVALIDO;
+			break;
+	}
+}</code></pre>
+        </div>
+
+        <div class="code-panel" id="tab-motores">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include "pinout.h"
+#include "motores.h"
+
+#define MOTORES_IN_MASK  ((1 &lt;&lt; PIN_MOT_IN1) | (1 &lt;&lt; PIN_MOT_IN2) | (1 &lt;&lt; PIN_MOT_IN3) | (1 &lt;&lt; PIN_MOT_IN4))
+
+void motores_init(void) {
+	// Configurar pinos de direção do L298N como saída e a nível baixo (parados)
+	DDRB |= MOTORES_IN_MASK;
+	PORTB &amp;= ~MOTORES_IN_MASK;
+	
+	// INIC. TIMER 0 -&gt; PWM dos motores
+	// Configuração dos pinos do T/C0 como saída PD5(OC0B) e PD6(OC0A)
+	DDRD |= (1 &lt;&lt; PIN_PWM_ENA) | (1 &lt;&lt; PIN_PWM_ENB);
+	// Inicialização do PWM a zero
+	OCR0A = 0;
+	OCR0B = 0;
+	// Configurar Timer0 em Fast PWM
+	TCCR0A = (1 &lt;&lt; COM0A1) | (1 &lt;&lt; COM0B1) | (1 &lt;&lt; WGM01) | (1 &lt;&lt; WGM00);
+	// Prescaler = 8
+	TCCR0B = (1 &lt;&lt; CS01); // F_PWM = 5,86 kHz
+}
+
+void motores_set_entradas(uint8_t in1, uint8_t in2, uint8_t in3, uint8_t in4)
+{
+	uint8_t estado = 0;
+
+	if (in1) estado |= (1 &lt;&lt; PIN_MOT_IN1);
+	if (in2) estado |= (1 &lt;&lt; PIN_MOT_IN2);
+	if (in3) estado |= (1 &lt;&lt; PIN_MOT_IN3);
+	if (in4) estado |= (1 &lt;&lt; PIN_MOT_IN4);
+
+	// Atualizar apenas os pinos associados aos motores
+	PORTB = (PORTB &amp; ~MOTORES_IN_MASK) | estado;
+}
+
+void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
+{
+	OCR0A = pwm_esq;
+	OCR0B = pwm_dir;
+}</code></pre>
+        </div>
+
+        <!-- SIMULADOR INTERATIVO PID -->
+        <h3>Simulador Interativo de Controlo PID (Ponto Fixo ×1000)</h3>
+        <div class="sim-box">
+          <div class="sim-controls">
+            <div class="ctrl">
+              <label>KP (×1000) <span id="valKP">4000</span></label>
+              <input type="range" id="inKP" min="500" max="12000" step="250" value="4000" />
+            </div>
+            <div class="ctrl">
+              <label>KI (×1000) <span id="valKI">20</span></label>
+              <input type="range" id="inKI" min="0" max="100" step="5" value="20" />
+            </div>
+            <div class="ctrl">
+              <label>KD (×1000) <span id="valKD">7000</span></label>
+              <input type="range" id="inKD" min="0" max="12000" step="500" value="7000" />
+            </div>
+            <div class="ctrl">
+              <label>INTEGRAL_MAX <span id="valIMAX">150</span></label>
+              <input type="range" id="inIMAX" min="20" max="400" step="10" value="150" />
+            </div>
+          </div>
+          <div class="sim-actions">
+            <button class="btn" id="btnToggleSim">Pausar</button>
+            <button class="btn btn-secondary" id="btnResetSim">Reiniciar</button>
+            <button class="btn btn-secondary" id="btnPerturb">Simular Curva (erro +2)</button>
+          </div>
+          <canvas id="pidCanvas" width="900" height="240"></canvas>
+          <div class="sim-metrics">
+            <div class="metric">Erro atual <strong id="mErro">0</strong></div>
+            <div class="metric">PWM Esquerdo <strong id="mPwmEsq">125</strong></div>
+            <div class="metric">PWM Direito <strong id="mPwmDir">91</strong></div>
+            <div class="metric">Termo I (acum.) <strong id="mInt">0</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTADOS -->
+    <section id="resultados">
+      <div class="section-header">
+        <h2>Resultados</h2>
+        <a class="back-top" href="#inicio">Início &uarr;</a>
+      </div>
+      <div class="section-body">
+        <p>
+          Na tabela seguinte apresentam-se os valores de referência obtidos nos primeiros ensaios de bancada e pista.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Parâmetro</th>
+                <th>Valor de Referência Atual</th>
+                <th>Observações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>PWM_MIN_ESQ</code> / <code>PWM_MIN_DIR</code></td>
+                <td>94 / 71</td>
+                <td>Diferença provocada pelo atrito elevado na roda esquerda</td>
+              </tr>
+              <tr>
+                <td><code>VEL_BASE_ESQ</code> / <code>VEL_BASE_DIR</code></td>
+                <td>31 / 20</td>
+                <td>Compensação em malha aberta para reta</td>
+              </tr>
+              <tr>
+                <td><code>KP</code> / <code>KI</code> / <code>KD</code> (×1000)</td>
+                <td>4000 / 20 / 7000</td>
+                <td>Equivalem a 4,00 / 0,02 / 7,00 em ciclo de 10&nbsp;ms</td>
+              </tr>
+              <tr>
+                <td><code>INTEGRAL_MAX</code></td>
+                <td>150</td>
+                <td>Limita o termo integral a ±3 unidades de PWM</td>
+              </tr>
+              <tr>
+                <td>Histerese do Sonar (HC-SR04)</td>
+                <td>10&nbsp;cm / 13&nbsp;cm</td>
+                <td>Pára abaixo de 10&nbsp;cm; retoma acima de 13&nbsp;cm</td>
+              </tr>
+              <tr>
+                <td>Tempo de arranque (botão PD3)</td>
+                <td>5,0&nbsp;s (50 × 100&nbsp;ms)</td>
+                <td>LED PB1 passa de fixo a 1&nbsp;Hz</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <strong>Nota de melhoria prevista:</strong> está planeada a substituição do conjunto de rodas por duas rodas com
+          menor atrito mecânico, de forma a aproximar os valores de <code>PWM_MIN_ESQ</code> e <code>PWM_MIN_DIR</code> e
+          melhorar a simetria de resposta nas curvas.
+        </div>
+      </div>
+    </section>
+
+    <!-- CONCLUSÕES -->
+    <section id="conclusoes">
+      <div class="section-header">
+        <h2>Conclusões</h2>
+        <a class="back-top" href="#inicio">Início &uarr;</a>
+      </div>
+      <div class="section-body">
+        <p>
+          O desenvolvimento do AGV permitiu consolidar conhecimentos práticos de eletrónica embebida, temporização por
+          interrupções (Timer1 e Timer2), leitura atómica de <em>encoders</em> óticos e implementação de um controlador PID
+          em ponto fixo num microcontrolador de 8 bits (ATmega328P).
+        </p>
+        <p>
+          Os testes demonstraram que o comportamento mecânico — em particular o atrito assimétrico entre motores — tem um
+          impacto direto na afinação do PID. A utilização de <em>anti-windup</em>, compensação diferenciada de
+          <code>PWM_MIN</code> e deteção de encravamento via <em>encoder</em> permitiu mitigar estas limitações por software,
+          ficando a otimização mecânica das rodas como principal melhoria futura.
+        </p>
+      </div>
+    </section>
+
+    <!-- REFERÊNCIAS -->
+    <section id="referencias">
+      <div class="section-header">
+        <h2>Referências</h2>
+        <a class="back-top" href="#inicio">Início &uarr;</a>
+      </div>
+      <div class="section-body">
+        <ul class="ref-list">
+          <li><span class="num">[1]</span> Microchip Technology — <em>ATmega328P 8-bit AVR Microcontroller Datasheet</em>.</li>
+          <li><span class="num">[2]</span> STMicroelectronics — <em>L298N Dual Full-Bridge Driver Datasheet</em>.</li>
+          <li><span class="num">[3]</span> Vishay Semiconductors — <em>CNY70 Reflective Optical Sensor with Transistor Output</em>.</li>
+          <li><span class="num">[4]</span> Elecfreaks — <em>HC-SR04 Ultrasonic Ranging Module User Guide</em>.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    LABSIS 2026 &bull; Miguel Rodrigues (1241946) &amp; Rian Nantes (1240717) &bull; ISEP
+  </footer>
+
+  <!-- Lightbox / Modal para ampliar fotos -->
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <button class="lightbox-close" id="lbClose" title="Fechar (Esc)">&times;</button>
+    <button class="lightbox-nav lightbox-prev" id="lbPrev" title="Anterior">&#10094;</button>
+    <img id="lbImg" src="" alt="" />
+    <div class="lightbox-caption">
+      <strong id="lbTitle"></strong>
+      <span id="lbDesc"></span>
+    </div>
+    <button class="lightbox-nav lightbox-next" id="lbNext" title="Seguinte">&#10095;</button>
+  </div>
+
+  <script>
+    // 1. Animação de entrada das secções ao fazer scroll
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) entry.target.classList.add("visible");
+      });
+    }, { threshold: 0.1 });
+    document.querySelectorAll("section").forEach((sec) => observer.observe(sec));
+
+    // 2. Separadores de código .c
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".code-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function copiarCodigo(btn) {
+      const code = btn.nextElementSibling.innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const old = btn.innerText;
+        btn.innerText = "Copiado!";
+        setTimeout(() => btn.innerText = old, 1400);
+      });
+    }
+
+    // 3. Simulador PID em ponto fixo (x1000)
+    const canvas = document.getElementById("pidCanvas");
+    const ctx = canvas.getContext("2d");
+    const inKP = document.getElementById("inKP");
+    const inKI = document.getElementById("inKI");
+    const inKD = document.getElementById("inKD");
+    const inIMAX = document.getElementById("inIMAX");
+
+    const valKP = document.getElementById("valKP");
+    const valKI = document.getElementById("valKI");
+    const valKD = document.getElementById("valKD");
+    const valIMAX = document.getElementById("valIMAX");
+
+    let running = true;
+    let erro = 0;
+    let erroAnt = 0;
+    let integral = 0;
+    let pos = 0;
+    let velLat = 0;
+    let hist = Array(120).fill(0);
+
+    function syncLabels() {
+      valKP.textContent = inKP.value;
+      valKI.textContent = inKI.value;
+      valKD.textContent = inKD.value;
+      valIMAX.textContent = inIMAX.value;
+    }
+    [inKP, inKI, inKD, inIMAX].forEach((el) => el.addEventListener("input", syncLabels));
+
+    document.getElementById("btnToggleSim").addEventListener("click", (e) => {
+      running = !running;
+      e.target.textContent = running ? "Pausar" : "Continuar";
+    });
+    document.getElementById("btnResetSim").addEventListener("click", () => {
+      pos = 0; velLat = 0; erro = 0; erroAnt = 0; integral = 0;
+      hist = Array(120).fill(0);
+    });
+    document.getElementById("btnPerturb").addEventListener("click", () => {
+      pos = 1.9;
+    });
+
+    function stepPID() {
+      if (running) {
+        const KP = Number(inKP.value);
+        const KI = Number(inKI.value);
+        const KD = Number(inKD.value);
+        const IMAX = Number(inIMAX.value);
+        const ESCALA = 1000;
+
+        erro = Math.max(-2, Math.min(2, Math.round(pos)));
+        if (erro === 0) {
+          if (integral > 0) integral--;
+          else if (integral < 0) integral++;
+        } else {
+          integral += erro;
+          if (integral > IMAX) integral = IMAX;
+          if (integral < -IMAX) integral = -IMAX;
+        }
+
+        const termoP = KP * erro;
+        const termoI = KI * integral;
+        const termoD = KD * (erro - erroAnt);
+        erroAnt = erro;
+
+        let alvo = Math.round((termoP + termoI + termoD) / ESCALA);
+        if (alvo > 20) alvo = 20;
+        if (alvo < -20) alvo = -20;
+
+        velLat = velLat * 0.78 - alvo * 0.015;
+        pos = Math.max(-2.2, Math.min(2.2, pos + velLat));
+
+        hist.push(pos);
+        if (hist.length > 120) hist.shift();
+
+        document.getElementById("mErro").textContent = erro;
+        document.getElementById("mPwmEsq").textContent = Math.max(0, Math.min(255, 94 + 31 + alvo));
+        document.getElementById("mPwmDir").textContent = Math.max(0, Math.min(255, 71 + 20 - alvo));
+        document.getElementById("mInt").textContent = integral;
+      }
+
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = "#334155";
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      hist.forEach((v, i) => {
+        const x = (i / (hist.length - 1)) * w;
+        const y = h / 2 - (v / 2.4) * (h / 2 - 18);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      setTimeout(() => requestAnimationFrame(stepPID), 60);
+    }
+    stepPID();
+
+    // 4. Lightbox da galeria de fotos
+    const cards = Array.from(document.querySelectorAll(".gallery-grid .photo-card"));
+    const lightbox = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lbImg");
+    const lbTitle = document.getElementById("lbTitle");
+    const lbDesc = document.getElementById("lbDesc");
+    let currentIdx = 0;
+
+    function openLightbox(idx) {
+      currentIdx = (idx + cards.length) % cards.length;
+      const card = cards[currentIdx];
+      const img = card.querySelector("img");
+      const title = card.querySelector("h3")?.textContent?.trim() || "";
+      const desc = card.querySelector("p")?.textContent?.trim() || "";
+
+      lbImg.src = img.currentSrc || img.src;
+      lbImg.alt = img.alt;
+      lbTitle.textContent = title;
+      lbDesc.textContent = desc;
+      lightbox.classList.add("open");
+      lightbox.setAttribute("aria-hidden", "false");
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove("open");
+      lightbox.setAttribute("aria-hidden", "true");
+    }
+
+    cards.forEach((card, i) => {
+      card.addEventListener("click", () => openLightbox(i));
+    });
+
+    document.getElementById("lbClose").addEventListener("click", closeLightbox);
+    document.getElementById("lbPrev").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openLightbox(currentIdx - 1);
+    });
+    document.getElementById("lbNext").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openLightbox(currentIdx + 1);
+    });
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!lightbox.classList.contains("open")) return;
+      if (e.key === "Escape") closeLightbox();
+      if (e.key === "ArrowLeft") openLightbox(currentIdx - 1);
+      if (e.key === "ArrowRight") openLightbox(currentIdx + 1);
+    });
+  </script>
+</body>
+</html>
