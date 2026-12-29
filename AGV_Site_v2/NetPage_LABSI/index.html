@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LABSIS 2026 — AGV Seguidor de Linha (ATmega328P)</title>
+  <title>LABSI 2026 — AGV Seguidor de Linha (ATmega328P)</title>
   <style>
     :root {
       --primary: #0077cc;
@@ -32,7 +32,7 @@
       line-height: 1.65;
     }
 
-    /* Cabeçalho (Estrutura LABSIS) */
+    /* Cabeçalho (Estrutura LABSI) */
     header#inicio {
       background: linear-gradient(135deg, var(--primary-dark), var(--primary) 60%, var(--accent));
       color: #fff;
@@ -582,7 +582,7 @@
 </head>
 <body>
 
-  <!-- CABEÇALHO (Estrutura LABSIS) -->
+  <!-- CABEÇALHO (Estrutura LABSI) -->
   <header id="inicio">
     <div class="header-inner">
       <div class="title-block">
@@ -601,7 +601,7 @@
       </div>
       <div class="labsis-badge">
         <img src="image002.jpg" alt="Logo ISEP" onerror="this.style.display='none'" />
-        <div class="uc">LABSIS</div>
+        <div class="uc">LABSI</div>
         <div class="year">2026</div>
       </div>
     </div>
@@ -685,18 +685,31 @@
             seguidores de linha e deteta marcadores laterais, por exemplo de bifurcações ou postos de carga [6].
           </li>
           <li>
-            <strong>LineMaster Pro (académico):</strong> robô de baixo custo com Arduino Nano (ATmega328P), dois sensores
-            IR TCRT5000, sonar HC-SR04, controlo PID e contorno de obstáculos [7].
-          </li>
-          <li>
-            <strong>Otimização de PID em robôs de baixo custo (académico):</strong> os autores complementaram o PID com
-            controlo em malha aberta para lidar com curvas apertadas [8].
+            <strong>AGV Seguidor de Linha com controlo PID (LABSI, ISEP, 2019):</strong> projeto de Simão Silva e Artur
+            Shupa que serviu de base a este trabalho. Usa um ATmega328 a 16&nbsp;MHz, cinco sensores CNY70 e um driver
+            L293D, com modos de seguidor de linha e de controlo remoto através de uma aplicação Android por Bluetooth [7].
           </li>
         </ul>
+        <p>A tabela seguinte compara o projeto de 2019 [7] com o presente AGV:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Característica</th><th>Projeto de 2019</th><th>Presente AGV</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Microcontrolador</td><td>ATmega328 a 16&nbsp;MHz</td><td>ATmega328P a 12&nbsp;MHz</td></tr>
+              <tr><td>Sensores de linha</td><td>5 × CNY70</td><td>3 × CNY70</td></tr>
+              <tr><td>Driver dos motores</td><td>L293D</td><td>L298N</td></tr>
+              <tr><td>Controlo de direção</td><td>Apenas PD (ganhos Kp e Kd)</td><td>PID em ponto fixo</td></tr>
+              <tr><td>Deteção de obstáculos</td><td>Não incluída (proposta como melhoria)</td><td>Sonar HC-SR04</td></tr>
+              <tr><td><em>Encoders</em></td><td>Não descritos</td><td>2 <em>encoders</em> óticos</td></tr>
+              <tr><td>PCB</td><td>Desenhada, mas não fabricada</td><td>Desenhada, fabricada e soldada</td></tr>
+            </tbody>
+          </table>
+        </div>
         <p>
-          Face a estes exemplos, o presente AGV distingue-se por utilizar uma PCB própria com o ATmega328P, três sensores
-          CNY70, cálculo PID sem vírgula flutuante e <em>encoders</em> para detetar encravamentos. Perante um obstáculo,
-          o veículo para, não efetuando o seu contorno.
+          As principais evoluções são o fabrico da PCB e a paragem automática perante obstáculos, duas melhorias
+          apontadas pelos autores do projeto de 2019 [7], a que se juntam os <em>encoders</em> para monitorizar as rodas.
         </p>
         <!-- [ALTERAÇÃO 3] FIM: ESTADO DA ARTE -->
       </div>
@@ -1914,15 +1927,14 @@ void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
           <!-- [ALTERAÇÃO 4] Referências do Estado da Arte -->
           <li><span class="num">[5]</span> L. Virgo, AutoStore — <a href="https://www.autostoresystem.com/insights/what-is-an-automated-guided-vehicle-agv" target="_blank" rel="noopener"><em>What is an Automated Guided Vehicle (AGV)?</em></a>, 2026.</li>
           <li><span class="num">[6]</span> Automation.com — <a href="https://www.automation.com/article/roboteq-releases-mgs1600c-sensor-for-guiding-agvs" target="_blank" rel="noopener"><em>Roboteq releases MGS1600C sensor for guiding AGVs</em></a>.</li>
-          <li><span class="num">[7]</span> J. Shahi, A. Shah, A. S. M. A. S. Akib — <a href="https://arxiv.org/abs/2603.13907" target="_blank" rel="noopener"><em>LineMaster Pro: A Low-Cost Intelligent Line Following Robot</em></a>, arXiv:2603.13907, 2026 (pré-publicação).</li>
-          <li><span class="num">[8]</span> <a href="https://arxiv.org/abs/2111.04149" target="_blank" rel="noopener"><em>PID Controller Optimization for Low-cost Line Follower Robots</em></a>, arXiv:2111.04149.</li>
+          <li><span class="num">[7]</span> S. Silva, A. Shupa — <a href="http://ave.dee.isep.ipp.pt/~lbf/LABSI/Proj%202019_2020/25%20AGV%20com%20PID/index.html" target="_blank" rel="noopener"><em>AGV - Seguidor de Linha com controlo PID</em></a>, LABSI, ISEP, 2019.</li>
         </ul>
       </div>
     </section>
   </main>
 
   <footer>
-    LABSIS 2026 &bull; Miguel Rodrigues (1241946) &amp; Rian Nantes (1240717) &bull; ISEP
+    LABSI 2026 &bull; Miguel Rodrigues (1241946) &amp; Rian Nantes (1240717) &bull; ISEP
   </footer>
 
   <!-- Lightbox / Modal para ampliar fotos -->
