@@ -58,6 +58,8 @@ int main(void)
 					PID_Direcao_Init();
 				}
 				else{
+					
+					
 					// Ler os três sensores e classificar preto/branco
 					Sensores_Read();
 
@@ -124,7 +126,9 @@ int main(void)
 			obstaculo = Atualiza_Obstaculo(obstaculo, sonar_distance);
 			
 			
-			snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
+			//snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
+			snprintf(msg, sizeof(msg), "RPM (R:%u | L:%u) | PWM (R:%d | L:%d)\r\n",
+			RPM_right, RPM_left, pwm_ref_dir, pwm_ref_esq);
 			usart_print(msg);
 			
 		}

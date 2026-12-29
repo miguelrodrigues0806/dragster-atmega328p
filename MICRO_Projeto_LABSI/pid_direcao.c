@@ -16,19 +16,19 @@
 // ---------------------- 1. AJUSTES DE HARDWARE E VELOCIDADE ------------------
 
 // PWM mínimo para vencer o atrito estático de cada motor (valores calibrados)
-#define PWM_MIN_ESQ        94
-#define PWM_MIN_DIR        71
+#define PWM_MIN_ESQ        80
+#define PWM_MIN_DIR        73
 
 // Velocidade em reta (PWM acima do mínimo)
-#define VEL_BASE_ESQ       31
-#define VEL_BASE_DIR       20
+#define VEL_BASE_ESQ       25
+#define VEL_BASE_DIR       25
 
 // ---------------------- 2. GANHOS DO PID (x1000) -----------------------------
 
 #define ESCALA             1000L
-#define KP                 4000L    // 4,00 : reage ao desvio atual
-#define KI                 20L      // 0,02 : corrige desvios persistentes (ex: atrito não linear)
-#define KD                 7000L    // 7,00 : trava oscilações / reage à rapidez do erro
+#define KP                 2750L    // 4,00 : reage ao desvio atual
+#define KI                 10L      // 0,02 : corrige desvios persistentes (ex: atrito não linear)
+#define KD                 2500L    // 7,00 : trava oscilações / reage à rapidez do erro
 
 #define INTEGRAL_MAX       150L     // limite do erro acumulado (anti-windup)
 
@@ -44,13 +44,11 @@
 
 // ---------------------- 4. TRATAMENTO DE LINHA PERDIDA -----------------------
 
-#define TOLERANCIA_PERDA   5		// 10 ciclos (100 ms) a manter o último comando
+#define TOLERANCIA_PERDA   8		// 10 ciclos (100 ms) a manter o último comando
 #define TEMPO_BUSCA        250		// 250 ciclos (2,5 s) a procurar a linha antes de parar
-#define TEMPO_RECUO		   25		// até ao ciclo 25 (250ms a recuar para voltar à fita)
-#define VEL_RECUO_ESQ	   -25
-#define VEL_RECUO_DIR	   -20	
-#define VEL_BUSCA_ESQ      50       // velocidade da roda de fora durante a busca
-#define  VEL_BUSCA_DIR     40	
+#define TEMPO_RECUO		   0	// até ao ciclo 25 (250ms a recuar para voltar à fita)	
+#define VEL_BUSCA_ESQ      28       // velocidade da roda de fora durante a busca
+#define  VEL_BUSCA_DIR     32	
 
 
 // ---------------------- 5. VARIÁVEIS DO MÓDULO -------------------------------
@@ -142,22 +140,20 @@ void PID_Direcao_Update(void)
 
 		//2. Recua um pouco para voltar a detetar a linha que ficou para trás
 		if(amostras_perdida <=TEMPO_RECUO){
-			Definir(VEL_RECUO_ESQ,VEL_RECUO_DIR);
+			Definir(-VEL_BUSCA_ESQ,-VEL_BUSCA_DIR);
 		}
 		
 		//3. Se não apanhou a recuar, gira sobre o eixo para o último lado onde viu preto
-        if (amostras_perdida <= TEMPO_BUSCA)
-		{
-			if(ultimo_lado >0){
-				Definir(VEL_BUSCA_ESQ,VEL_RECUO_DIR);// procura virando à direita
-			}
-			else{
-				Definir(VEL_RECUO_ESQ,VEL_BUSCA_DIR); // procura virando à esquerda
-			}
+		
+		else if (amostras_perdida <= TEMPO_BUSCA) {
+			if (ultimo_lado > 0)
+			Definir(VEL_BUSCA_ESQ, -VEL_BUSCA_DIR);
+			else
+			Definir(-VEL_BUSCA_ESQ, VEL_BUSCA_DIR);
 		}
-        else
-            Definir(0, 0);                // não encontrou após 2,5 s: pára
-
+		else {
+			Definir(0, 0);
+		}
         return;
     }
 
@@ -194,19 +190,19 @@ void PID_Direcao_Update(void)
 	//Curva Fechada (erro = +-2): ação imeadiata, pára a roda de dentro
 	if(erro == 2){
 		ultimo_lado		= 1;
-		erro			= erro_anterior;
+		erro_anterior	= erro;
 		integral		= 0;
 		correcao_atual	= 0;
-		Definir(VEL_BUSCA_ESQ,0);
+		Definir(VEL_BUSCA_ESQ,-VEL_BUSCA_DIR);
 		return;
 	}
 	
 	if(erro == -2){
 		ultimo_lado		= -1;
-		erro			= erro_anterior;
+		erro_anterior	= erro;
 		integral		= 0;
 		correcao_atual	= 0;
-		Definir(0,VEL_BUSCA_DIR);
+		Definir(-VEL_BUSCA_ESQ,VEL_BUSCA_DIR);
 		return;
 	}
 	
