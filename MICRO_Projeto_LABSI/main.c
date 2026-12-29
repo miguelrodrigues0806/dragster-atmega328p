@@ -12,15 +12,17 @@
 #include "motores.h"
 #include "pid_direcao.h"
 
-#define TEMPO_START_100ms 50
+//#define TEMPO_START_100ms 50
 uint8_t sistema_ativo = 0;
-uint8_t contador_btn = 0;
+//uint8_t contador_btn = 0;
 uint8_t contador_led = 0;
 
 uint16_t RPM_left = 0;
 uint16_t RPM_right= 0;
 uint16_t sonar_distance = 0;
 uint8_t obstaculo = 0;   // 1 = há obstáculo e os motores ficam parados
+uint8_t obstaculo_ant = 0;
+uint8_t ciclos_kick = 0;
 
 int main(void)
 {
@@ -49,18 +51,32 @@ int main(void)
 		if (timer2_10ms())
 		{
 			if(sistema_ativo ==0){
-				motores_set_pwm(0,0);			
+				motores_set_pwm(0,0);
 			}
 			else{
 				if (obstaculo)
 				{
 					motores_set_pwm(0,0);
 					PID_Direcao_Init();
+					obstaculo_ant = 1;
+					ciclos_kick = 0;
 				}
 				else{
+					if (obstaculo_ant == 1)
+					{
+						obstaculo_ant = 0;
+						ciclos_kick = 10; //10*10ms = 100ms de impulso
+					}
 					
+					if(ciclos_kick > 0){
+						ciclos_kick --;
+						motores_set_entradas(0,1,0,1); //garantir sentido frente
+						motores_set_pwm(135,128); //30 acima do PWM da reta
+						
+					}
 					
-					// Ler os três sensores e classificar preto/branco
+					else{
+						// Ler os três sensores e classificar preto/branco
 					Sensores_Read();
 
 					// Calcular o erro e identificar o estado da linha
@@ -71,6 +87,10 @@ int main(void)
 
 					// Aplicar os duty-cycles aos motores - 500L permite ajustar ao valor inteiro mais próximo
 					motores_set_pwm((uint8_t)(pwm_ref_esq),(uint8_t)(pwm_ref_dir));
+						
+					}
+					
+					
 				}
 			}
 			
@@ -79,10 +99,6 @@ int main(void)
 
 
 		if(timer2_20ms()){
-			//encoders_calcula_rpm();
-
-			//RPM_left = encoder_get_rpm_left();
-			//RPM_right = encoder_get_rpm_right();
 			
 		}
 		
@@ -93,17 +109,11 @@ int main(void)
 				PORTB|= (1<<PIN_LED_1HZ);
 				
 				if(!(PIND & (1<<PIN_BTN_START))){
-					contador_btn++;
-					if (contador_btn>= TEMPO_START_100ms)
-					{
-						sistema_ativo = 1;
-						contador_btn = 0;
-						contador_led = 0;
-					}
+					
+					sistema_ativo = 1;
+					contador_led = 0;
 				}
-				else{
-					contador_btn = 0;
-				}
+				
 			}
 			else{
 				if (sistema_ativo)
@@ -124,6 +134,8 @@ int main(void)
 			sonar_trigger();                                // dispara; a resposta chega nos próximos ms
 			sonar_distance = sonar_distance_cm();           // lê a última medida concluída
 			obstaculo = Atualiza_Obstaculo(obstaculo, sonar_distance);
+			
+			
 			
 			
 			//snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
