@@ -283,6 +283,21 @@
     .arch-card h4 { color: var(--primary-dark); margin-bottom: 0.35rem; font-size: 0.98rem; }
     .arch-card p { font-size: 0.88rem; color: var(--muted); }
 
+    /* [ALTERAÇÃO 5] Diagrama de blocos */
+    .bloco-wrap { overflow-x: auto; margin-top: 1rem; }
+    .bloco { display: block; width: 100%; min-width: 760px; height: auto; font-size: 14px; text-anchor: middle; fill: var(--text); }
+    .bloco rect { fill: #f8fafc; stroke: var(--primary); stroke-width: 2; }
+    .bloco .mcu rect { fill: #eff6ff; stroke: var(--primary-dark); stroke-width: 3; }
+    .bloco .t { font-weight: 700; font-size: 16px; fill: var(--primary-dark); }
+    .bloco .w { fill: none; stroke: var(--primary); stroke-width: 2; }
+    .bloco .m { stroke-dasharray: 7 5; }
+    .bloco .l { font-size: 12.5px; fill: #475569; }
+
+    /* [ALTERAÇÃO 6] Esquemáticos por montagem */
+    .esq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 1rem; }
+    .esq-grid figure { margin: 0; padding: 0.7rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    .esq-grid svg { display: block; width: 100%; height: auto; max-height: 340px; }
+
     /* Tabelas */
     .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
     table {
@@ -722,28 +737,78 @@
         <a class="back-top" href="#inicio">Início &uarr;</a>
       </div>
       <div class="section-body">
+        <!-- [ALTERAÇÃO 5] INÍCIO: ARQUITETURA -->
         <p>
-          A arquitetura do AGV está organizada de forma modular, separando a aquisição de sensores, a temporização,
-          o controlo de direção e o acionamento dos motores:
+          O AGV divide-se em subsistemas ligados ao ATmega328P. O diagrama mostra as interfaces e os pinos usados em
+          cada ligação; as setas indicam o sentido da informação ou da energia.
         </p>
+        <div class="bloco-wrap">
+          <svg class="bloco" viewBox="0 0 1000 605" role="img" aria-label="Diagrama de blocos do AGV">
+            <defs><marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0077cc"/></marker></defs>
+<g class=""><rect x="20" y="20" width="200" height="60" rx="8"/><text class="t" x="120.0" y="46.0">Bateria Li-ion</text><text x="120.0" y="65.0">7,4 V (2S)</text></g>
+<g class=""><rect x="400" y="20" width="200" height="60" rx="8"/><text class="t" x="500.0" y="46.0">Alimentação</text><text x="500.0" y="65.0">IRF9540N + LM7805</text></g>
+<path class="w" d="M220 50H398" marker-end="url(#seta)"/><text class="l" x="310" y="42">7,4 V</text>
+<path class="w" d="M460 80V138" marker-end="url(#seta)"/><text class="l" x="438" y="114">+5 V</text>
+<path class="w" d="M540 80V138" marker-end="url(#seta)"/><text class="l" x="605" y="114">BAT_SENSE (PC5)</text>
+<path class="w" d="M120 20V8H965V158" marker-end="url(#seta)"/><text class="l" x="780" y="24">7,4 V (potência)</text>
+<g class="mcu"><rect x="390" y="140" width="220" height="410" rx="10"/><text class="t" x="500" y="325">ATmega328P</text><text x="500" y="348">12 MHz</text><text x="500" y="380">Timer0: PWM</text><text x="500" y="400">Timer1: sonar</text><text x="500" y="420">Timer2: base de tempo</text></g>
+<g class=""><rect x="20" y="150" width="200" height="66" rx="8"/><text class="t" x="120.0" y="179.0">Sensores de linha</text><text x="120.0" y="198.0">3 × CNY70</text></g>
+<path class="w" d="M220 183H388" marker-end="url(#seta)"/><text class="l" x="304" y="175">ADC: PC0–PC2</text>
+<g class=""><rect x="20" y="260" width="200" height="66" rx="8"/><text class="t" x="120.0" y="289.0">Sonar</text><text x="120.0" y="308.0">HC-SR04</text></g>
+<path class="w" d="M388 278H222" marker-end="url(#seta)"/><text class="l" x="304" y="270">TRIG: PD4</text>
+<path class="w" d="M220 310H388" marker-end="url(#seta)"/><text class="l" x="304" y="302">ECHO: PD2 (INT0)</text>
+<g class=""><rect x="20" y="370" width="200" height="66" rx="8"/><text class="t" x="120.0" y="399.0">Encoders óticos</text><text x="120.0" y="418.0">esquerdo e direito</text></g>
+<path class="w" d="M220 403H388" marker-end="url(#seta)"/><text class="l" x="304" y="395">PCINT: PC3, PC4</text>
+<g class=""><rect x="20" y="474" width="200" height="66" rx="8"/><text class="t" x="120.0" y="503.0">Botões</text><text x="120.0" y="522.0">arranque e reset</text></g>
+<path class="w" d="M220 507H388" marker-end="url(#seta)"/><text class="l" x="304" y="499">PD3, PC6</text>
+<g class=""><rect x="780" y="160" width="200" height="80" rx="8"/><text class="t" x="880.0" y="196.0">Ponte H</text><text x="880.0" y="215.0">L298N + regulador 5 V</text></g>
+<path class="w" d="M610 180H778" marker-end="url(#seta)"/><text class="l" x="695" y="172">PWM: PD5, PD6</text>
+<path class="w" d="M610 220H778" marker-end="url(#seta)"/><text class="l" x="695" y="212">IN: PB0, PB2, PB4, PB5</text>
+<g class=""><rect x="780" y="290" width="200" height="60" rx="8"/><text class="t" x="880.0" y="316.0">Motores DC</text><text x="880.0" y="335.0">2 rodas motrizes</text></g>
+<path class="w" d="M880 240V288" marker-end="url(#seta)"/><text class="l" x="915" y="268">potência</text>
+<g class=""><rect x="780" y="390" width="200" height="60" rx="8"/><text class="t" x="880.0" y="416.0">LED de estado</text><text x="880.0" y="435.0">1 Hz quando ativo</text></g>
+<path class="w" d="M610 420H778" marker-end="url(#seta)"/><text class="l" x="695" y="412">PB1</text>
+<g class=""><rect x="780" y="480" width="200" height="60" rx="8"/><text class="t" x="880.0" y="506.0">Bluetooth</text><text x="880.0" y="525.0">módulo série</text></g>
+<path class="w" d="M610 510H778" marker-end="url(#seta)" marker-start="url(#seta)"/><text class="l" x="695" y="502">UART: PD0, PD1</text>
+<path class="w m" d="M880 350V590H10V403H18" marker-end="url(#seta)"/><text class="l" x="500" y="582">movimento das rodas (ligação mecânica)</text>
+          </svg>
+        </div>
+        <h3>Resumo dos subsistemas</h3>
         <div class="arch-grid">
           <div class="arch-card">
-            <h4>Unidade de Processamento</h4>
-            <p>ATmega328P standalone com cristal de 12&nbsp;MHz e proteção contra inversão de polaridade.</p>
+            <h4>Alimentação</h4>
+            <p>A bateria de 7,4&nbsp;V passa pela proteção contra inversão de polaridade (IRF9540N) e o LM7805 gera os +5&nbsp;V da lógica. Um divisor resistivo (10&nbsp;k&Omega; / 4,7&nbsp;k&Omega;) leva uma amostra da tensão a PC5.</p>
           </div>
           <div class="arch-card">
-            <h4>Base de Tempo (Timer2)</h4>
-            <p>Modo CTC (1500&nbsp;Hz) gerando flags precisas de 10&nbsp;ms (PID), 20&nbsp;ms, 50&nbsp;ms e 100&nbsp;ms (sonar/RPM/botão).</p>
+            <h4>Processamento</h4>
+            <p>O ATmega328P lê os sensores e comanda os motores. O Timer2 (CTC, 1500&nbsp;Hz) marca os ciclos de 10, 20, 50 e 100&nbsp;ms.</p>
           </div>
           <div class="arch-card">
-            <h4>Controlo PID (x1000)</h4>
-            <p>Aritmética inteira em ponto fixo (sem <code>float</code>) a cada 10&nbsp;ms com <em>anti-windup</em> e tratamento de curva fechada.</p>
+            <h4>Deteção de linha</h4>
+            <p>Três sensores CNY70 medem a luz refletida pelo chão. O ADC lê os valores, que dão o erro de posição usado pelo PID a cada 10&nbsp;ms.</p>
           </div>
           <div class="arch-card">
-            <h4>Segurança &amp; Estado</h4>
-            <p>Botão em PD3 (5&nbsp;s para ativar), LED 1&nbsp;Hz em PB1 e sonar HC-SR04 com histerese (10–13&nbsp;cm).</p>
+            <h4>Deteção de obstáculos</h4>
+            <p>O HC-SR04 mede a distância a cada 100&nbsp;ms. O AGV para abaixo de 10&nbsp;cm e só retoma acima de 13&nbsp;cm.</p>
+          </div>
+          <div class="arch-card">
+            <h4>Medição de velocidade</h4>
+            <p>Os dois <em>encoders</em> geram impulsos com a rotação das rodas, contados por interrupção para calcular as RPM.</p>
+          </div>
+          <div class="arch-card">
+            <h4>Motorização</h4>
+            <p>A ponte H L298N recebe o sentido (IN1 a IN4) e a velocidade (PWM do Timer0) e alimenta os dois motores, em tração diferencial. O módulo recebe os 7,4&nbsp;V diretamente da bateria, para os motores, e o seu regulador interno gera os 5&nbsp;V da própria lógica.</p>
+          </div>
+          <div class="arch-card">
+            <h4>Interface e segurança</h4>
+            <p>O botão em PD3, premido durante 5&nbsp;s, ativa o AGV. O LED passa de fixo a intermitente (1&nbsp;Hz). O segundo botão faz o reset.</p>
+          </div>
+          <div class="arch-card">
+            <h4>Comunicação</h4>
+            <p>O módulo Bluetooth liga-se à porta série do microcontrolador. O programa principal envia por essa porta as RPM das duas rodas.</p>
           </div>
         </div>
+        <!-- [ALTERAÇÃO 5] FIM: ARQUITETURA -->
       </div>
     </section>
 
@@ -809,7 +874,7 @@
                 <td>Aceso em espera; pisca a 1&nbsp;Hz quando ativo</td>
               </tr>
               <tr>
-                <td>Botão de Reset (PD2)</td>
+                <td>Botão de Reset (PC6)</td>
                 <td>1</td>
                 <td>Reinicialização do microcontrolador</td>
                 <td>Ligado a <code>RESET</code> do ATmega328P</td>
@@ -821,7 +886,7 @@
                 <td>Entrada Vin = 7,4&nbsp;V (2x Li-ion 18650)</td>
               </tr>
               <tr>
-                <td>MOSFET Canal P (IRF5305)</td>
+                <td>MOSFET Canal P (IRF9540N)</td>
                 <td>1</td>
                 <td>Proteção contra inversão de polaridade</td>
                 <td>Na entrada de alimentação da PCB</td>
@@ -830,7 +895,62 @@
           </table>
         </div>
 
-        <h3>Fotos do Desenvolvimento do Projeto</h3>
+        <!-- [ALTERAÇÃO 6] INÍCIO: HARDWARE -->
+        <h3>Componentes</h3>
+        <div class="arch-grid">
+          <div class="arch-card"><h4>ATmega328P</h4><p>Microcontrolador de 8 bits, aqui com cristal externo de 12&nbsp;MHz. Lê os sensores e comanda os atuadores.</p></div>
+          <div class="arch-card"><h4>LM7805</h4><p>Regulador linear de +5&nbsp;V, até 1,5&nbsp;A com dissipação adequada. A queda típica é de 2&nbsp;V a 1&nbsp;A.</p></div>
+          <div class="arch-card"><h4>L298N</h4><p>Dupla ponte H até 2&nbsp;A contínuos por canal. Perde 1,8 a 3,2&nbsp;V a 1&nbsp;A. O módulo tem regulador de 5&nbsp;V para a lógica.</p></div>
+          <div class="arch-card"><h4>IRF9540N</h4><p>MOSFET de canal P na entrada da PCB, que protege contra a inversão de polaridade.</p></div>
+          <div class="arch-card"><h4>Módulo Bluetooth</h4><p>Liga-se à porta série (PD0, PD1) e permite enviar as RPM das rodas.</p></div>
+        </div>
+        <h3>Sensores</h3>
+        <div class="arch-grid">
+          <div class="arch-card"><h4>CNY70 (×3)</h4><p>Sensor refletivo com emissor infravermelho (950&nbsp;nm) e fototransístor. Gama útil de 0 a 5&nbsp;mm.</p></div>
+          <div class="arch-card"><h4>HC-SR04</h4><p>Sonar de 5&nbsp;V com alcance de 2 a 400&nbsp;cm. É disparado por um impulso de 10&nbsp;&micro;s e a duração do ECHO indica a distância.</p></div>
+          <div class="arch-card"><h4>HC-020K (×2)</h4><p><em>Encoder</em> ótico com disco de 20 ranhuras, alimentado entre 4,5 e 5,5&nbsp;V.</p></div>
+        </div>
+        <h3>Atuadores e sinalização</h3>
+        <div class="arch-grid">
+          <div class="arch-card"><h4>Motores TT (×2)</h4><p>Motores DC de 3 a 6&nbsp;V com redutora 1:48. A 6&nbsp;V: cerca de 160&nbsp;mA sem carga e 1,5&nbsp;A bloqueados.</p></div>
+          <div class="arch-card"><h4>LED de estado</h4><p>Ligado a PB1 através de 220&nbsp;&Omega;. Fixo em espera e intermitente a 1&nbsp;Hz quando o AGV está ativo.</p></div>
+        </div>
+        <h3>Esquemático de cada montagem</h3>
+        <div class="esq-grid">
+          <figure><svg viewBox="306 66 292 272" role="img" aria-label="Esquemático: Alimentação e proteção"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Alimentação e proteção.</strong> Bateria, MOSFET, LM7805, condensadores e divisor BAT_SENSE.</figcaption></figure>
+          <figure><svg viewBox="607 61 413 452" role="img" aria-label="Esquemático: Microcontrolador, botões e LED"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Microcontrolador, botões e LED.</strong> ATmega328P, cristal, desacoplamento, reset, arranque e LED.</figcaption></figure>
+          <figure><svg viewBox="35 61 258 248" role="img" aria-label="Esquemático: Sensores de linha"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Sensores de linha.</strong> Três CNY70 com 220&nbsp;&Omega; no emissor e 10&nbsp;k&Omega; na saída.</figcaption></figure>
+          <figure><svg viewBox="321 488 258 122" role="img" aria-label="Esquemático: Ligação da placa de sensores"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Ligação da placa de sensores.</strong> Conector J7 entre a PCB e a barra de sensores.</figcaption></figure>
+          <figure><svg viewBox="35 410 258 98" role="img" aria-label="Esquemático: Sonar"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Sonar.</strong> Conector J2 do HC-SR04.</figcaption></figure>
+          <figure><svg viewBox="321 347 258 122" role="img" aria-label="Esquemático: Encoders"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong><em>Encoders</em>.</strong> Conectores J5 e J6.</figcaption></figure>
+          <figure><svg viewBox="35 527 258 102" role="img" aria-label="Esquemático: Ponte H"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Ponte H.</strong> Conector J3 com os sinais PWM e IN1 a IN4.</figcaption></figure>
+          <figure><svg viewBox="35 323 258 78" role="img" aria-label="Esquemático: Bluetooth"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Bluetooth.</strong> Conector J1 e condensadores de filtragem.</figcaption></figure>
+        </div>
+        <h3>Consumo e potência (estimativa)</h3>
+        <p>Valores calculados a partir dos <em>datasheets</em>, com os motores sem carga. Não são medições.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Ramo</th><th>Parcela</th><th>Corrente</th></tr></thead>
+          <tbody>
+            <tr><td>+5&nbsp;V</td><td>ATmega328P a 12&nbsp;MHz (interpolado)</td><td>7,2&nbsp;mA</td></tr>
+            <tr><td>+5&nbsp;V</td><td>3 CNY70 (emissores a cerca de 17&nbsp;mA e saídas)</td><td>52,5&nbsp;mA</td></tr>
+            <tr><td>+5&nbsp;V</td><td>HC-SR04</td><td>15&nbsp;mA</td></tr>
+            <tr><td>+5&nbsp;V</td><td>2 <em>encoders</em> (20&nbsp;mA cada, valor assumido)</td><td>40&nbsp;mA</td></tr>
+            <tr><td>+5&nbsp;V</td><td>LED de estado (assumindo 2&nbsp;V no LED)</td><td>14&nbsp;mA</td></tr>
+            <tr><td>Bateria</td><td>Entrada do LM7805 (ramo de +5&nbsp;V e 8&nbsp;mA do regulador)</td><td>137&nbsp;mA</td></tr>
+            <tr><td>Bateria</td><td>2 motores</td><td>310–320&nbsp;mA</td></tr>
+            <tr><td>Bateria</td><td>L298N, potência</td><td>22–70&nbsp;mA</td></tr>
+            <tr><td>Bateria</td><td>L298N, lógica (regulador do módulo)</td><td>36&nbsp;mA</td></tr>
+            <tr><td><strong>Total</strong></td><td><strong>Sem o módulo Bluetooth</strong></td><td><strong>0,51–0,56&nbsp;A (3,7–4,2&nbsp;W)</strong></td></tr>
+          </tbody>
+        </table></div>
+        <p>
+          Com os dois motores bloqueados, a referência a 6&nbsp;V aponta para cerca de 3,2&nbsp;A. O LM7805 dissipa
+          aproximadamente 0,37&nbsp;W. O <em>datasheet</em> indica 7,5&nbsp;V de entrada mínima para garantir a regulação,
+          acima dos 7,4&nbsp;V nominais da bateria, o que constitui uma limitação do projeto.
+        </p>
+        <!-- [ALTERAÇÃO 6] FIM: HARDWARE -->
+
+        <h3>PCB e montagem física</h3>
         <div class="gallery-grid">
 
           <!-- 1. Estrutura Base do AGV -->
