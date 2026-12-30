@@ -298,6 +298,9 @@
     .esq-grid figure { margin: 0; padding: 0.7rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
     .esq-grid svg { display: block; width: 100%; height: auto; max-height: 340px; }
 
+    /* [ALTERAÇÃO 7] Imagens dos componentes */
+    .comp-img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; margin-top: 0.8rem; background: #fff; border-radius: 6px; }
+
     /* Tabelas */
     .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
     table {
@@ -898,22 +901,42 @@
         <!-- [ALTERAÇÃO 6] INÍCIO: HARDWARE -->
         <h3>Componentes</h3>
         <div class="arch-grid">
-          <div class="arch-card"><h4>ATmega328P</h4><p>Microcontrolador de 8 bits, aqui com cristal externo de 12&nbsp;MHz. Lê os sensores e comanda os atuadores.</p></div>
-          <div class="arch-card"><h4>LM7805</h4><p>Regulador linear de +5&nbsp;V, até 1,5&nbsp;A com dissipação adequada. A queda típica é de 2&nbsp;V a 1&nbsp;A.</p></div>
-          <div class="arch-card"><h4>L298N</h4><p>Dupla ponte H até 2&nbsp;A contínuos por canal. Perde 1,8 a 3,2&nbsp;V a 1&nbsp;A. O módulo tem regulador de 5&nbsp;V para a lógica.</p></div>
-          <div class="arch-card"><h4>IRF9540N</h4><p>MOSFET de canal P na entrada da PCB, que protege contra a inversão de polaridade.</p></div>
-          <div class="arch-card"><h4>Módulo Bluetooth</h4><p>Liga-se à porta série (PD0, PD1) e permite enviar as RPM das rodas.</p></div>
+          <div class="arch-card"><h4>ATmega328P</h4><p>Microcontrolador de 8 bits, aqui com cristal externo de 12&nbsp;MHz. Lê os sensores e comanda os atuadores.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/atmega328p.jpg" alt="ATmega328P" /></div>
+          <div class="arch-card"><h4>LM7805</h4><p>Regulador linear de +5&nbsp;V, até 1,5&nbsp;A com dissipação adequada. A queda típica é de 2&nbsp;V a 1&nbsp;A.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/lm7805.jpg" alt="LM7805" /></div>
+          <div class="arch-card"><h4>L298N</h4><p>Dupla ponte H até 2&nbsp;A contínuos por canal. Perde 1,8 a 3,2&nbsp;V a 1&nbsp;A. O módulo tem regulador de 5&nbsp;V para a lógica.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/l298n.jpg" alt="L298N" /></div>
+          <div class="arch-card"><h4>IRF9540N</h4><p>MOSFET de canal P na entrada da PCB, que protege contra a inversão de polaridade.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/irf9540n.jpg" alt="IRF9540N" /></div>
+          <div class="arch-card"><h4>Módulo Bluetooth</h4><p>Liga-se à porta série (PD0, PD1) e permite enviar as RPM das rodas.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/bluetooth.jpg" alt="Módulo Bluetooth" onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=bluetooth.jpg';" /></div>
         </div>
         <h3>Sensores</h3>
         <div class="arch-grid">
-          <div class="arch-card"><h4>CNY70 (×3)</h4><p>Sensor refletivo com emissor infravermelho (950&nbsp;nm) e fototransístor. Gama útil de 0 a 5&nbsp;mm.</p></div>
-          <div class="arch-card"><h4>HC-SR04</h4><p>Sonar de 5&nbsp;V com alcance de 2 a 400&nbsp;cm. É disparado por um impulso de 10&nbsp;&micro;s e a duração do ECHO indica a distância.</p></div>
-          <div class="arch-card"><h4>HC-020K (×2)</h4><p><em>Encoder</em> ótico com disco de 20 ranhuras, alimentado entre 4,5 e 5,5&nbsp;V.</p></div>
+          <div class="arch-card"><h4>CNY70 (×3)</h4><p>Sensor refletivo com emissor infravermelho (950&nbsp;nm) e fototransístor. Gama útil de 0 a 5&nbsp;mm.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/cny70.jpg" alt="CNY70 (×3)" /></div>
+          <div class="arch-card"><h4>HC-SR04</h4><p>Sonar de 5&nbsp;V com alcance de 2 a 400&nbsp;cm. É disparado por um impulso de 10&nbsp;&micro;s e a duração do ECHO indica a distância.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/hcsr04.jpg" alt="HC-SR04" /></div>
+          <div class="arch-card"><h4>HC-020K (×2)</h4><p><em>Encoder</em> ótico com disco de 20 ranhuras, alimentado entre 4,5 e 5,5&nbsp;V.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/hc020k.jpg" alt="HC-020K (×2)" /></div>
         </div>
         <h3>Atuadores e sinalização</h3>
         <div class="arch-grid">
-          <div class="arch-card"><h4>Motores TT (×2)</h4><p>Motores DC de 3 a 6&nbsp;V com redutora 1:48. A 6&nbsp;V: cerca de 160&nbsp;mA sem carga e 1,5&nbsp;A bloqueados.</p></div>
-          <div class="arch-card"><h4>LED de estado</h4><p>Ligado a PB1 através de 220&nbsp;&Omega;. Fixo em espera e intermitente a 1&nbsp;Hz quando o AGV está ativo.</p></div>
+          <div class="arch-card"><h4>Motores TT (×2)</h4><p>Motores DC de 3 a 6&nbsp;V com redutora 1:48. A 6&nbsp;V: cerca de 160&nbsp;mA sem carga e 1,5&nbsp;A bloqueados.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/motor_tt.jpg" alt="Motores TT (×2)" /></div>
+          <div class="arch-card"><h4>LED de estado</h4><p>Ligado a PB1 através de 220&nbsp;&Omega;. Fixo em espera e intermitente a 1&nbsp;Hz quando o AGV está ativo.</p>
+            <!-- [ALTERAÇÃO 7] Imagem -->
+            <img class="comp-img" src="imagens/led.jpg" alt="LED de estado" /></div>
         </div>
         <h3>Esquemático de cada montagem</h3>
         <div class="esq-grid">
