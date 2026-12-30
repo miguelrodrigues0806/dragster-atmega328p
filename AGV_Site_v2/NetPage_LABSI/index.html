@@ -901,6 +901,9 @@
         <!-- [ALTERAÇÃO 6] INÍCIO: HARDWARE -->
         <h3>Componentes</h3>
         <div class="arch-grid">
+          <div class="arch-card"><h4>Bateria Li-ion 2S</h4><p>Duas células 18650 em série: 7,4&nbsp;V nominais (8,4&nbsp;V com carga completa), 3000&nbsp;mAh e 25C, o que corresponde a uma descarga nominal de 75&nbsp;A. Alimenta a PCB e o módulo L298N.</p>
+            <!-- [ALTERAÇÃO 8] Bateria -->
+            <img class="comp-img" src="bateria.jpeg" alt="Bateria Li-ion 2S de 7,4 V e 3000 mAh" /></div>
           <div class="arch-card"><h4>ATmega328P</h4><p>Microcontrolador de 8 bits, aqui com cristal externo de 12&nbsp;MHz. Lê os sensores e comanda os atuadores.</p>
             <!-- [ALTERAÇÃO 7] Imagem -->
             <img class="comp-img" src="atmega328p.jpg" alt="ATmega328P" /></div>
@@ -970,6 +973,16 @@
           Com os dois motores bloqueados, a referência a 6&nbsp;V aponta para cerca de 3,2&nbsp;A. O LM7805 dissipa
           aproximadamente 0,37&nbsp;W. O <em>datasheet</em> indica 7,5&nbsp;V de entrada mínima para garantir a regulação,
           acima dos 7,4&nbsp;V nominais da bateria, o que constitui uma limitação do projeto.
+        </p>
+        <!-- [ALTERAÇÃO 9] Autonomia e proteção -->
+        <p>
+          Com a bateria de 3000&nbsp;mAh e o consumo estimado de 0,51 a 0,56&nbsp;A, a autonomia teórica é de cerca de
+          5,4 a 5,9&nbsp;horas. A autonomia real será inferior, porque os motores em carga consomem mais e a tensão desce
+          abaixo do necessário para o LM7805 antes de a bateria se esgotar.
+        </p>
+        <p>
+          Como melhoria futura, propõe-se um fusível em série com a bateria, pois esta pode fornecer correntes muito
+          elevadas em caso de curto-circuito e o esquemático não inclui esta proteção.
         </p>
         <!-- [ALTERAÇÃO 6] FIM: HARDWARE -->
 
