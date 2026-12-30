@@ -684,8 +684,8 @@
           <li>Detetar a linha com três sensores infravermelhos CNY70.</li>
           <li>Implementar em C um controlador PID em ponto fixo para corrigir a direção.</li>
           <li>Detetar obstáculos com o sensor ultrassónico HC-SR04 e parar o veículo.</li>
-          <li>Monitorizar as rodas com <em>encoders</em> óticos, medindo a velocidade e detetando encravamentos.</li>
-          <li>Garantir um arranque seguro (botão premido durante 5&nbsp;s) com sinalização por LED.</li>
+          <li>Monitorizar as rodas com <em>encoders</em> óticos, medindo a velocidade de cada roda.</li>
+          <li>Arrancar apenas após a pressão do botão de arranque, com sinalização por LED.</li>
         </ul>
         <!-- [ALTERAÇÃO 2] FIM: OBJETIVOS -->
 
@@ -804,7 +804,7 @@
           </div>
           <div class="arch-card">
             <h4>Interface e segurança</h4>
-            <p>O botão em PD3, premido durante 5&nbsp;s, ativa o AGV. O LED passa de fixo a intermitente (1&nbsp;Hz). O segundo botão faz o reset.</p>
+            <p>O botão em PD3, verificado a cada 100&nbsp;ms, ativa o AGV. O LED passa de fixo a intermitente (1&nbsp;Hz). O segundo botão faz o reset.</p>
           </div>
           <div class="arch-card">
             <h4>Comunicação</h4>
@@ -867,13 +867,13 @@
               <tr>
                 <td>Encoders óticos</td>
                 <td>2</td>
-                <td>Medição de RPM e deteção de encravamento</td>
+                <td>Medição de RPM de cada roda</td>
                 <td><code>PC3</code> / <code>PC4</code> (<code>PCINT11</code> e <code>PCINT12</code>)</td>
               </tr>
               <tr>
                 <td>Botão de arranque (PD3) + LED 1&nbsp;Hz (PB1)</td>
                 <td>1 + 1</td>
-                <td>Ativação segura (5&nbsp;s) e sinalização de estado</td>
+                <td>Arranque por botão e sinalização de estado</td>
                 <td>Aceso em espera; pisca a 1&nbsp;Hz quando ativo</td>
               </tr>
               <tr>
@@ -1117,6 +1117,8 @@
           <button class="tab-btn" data-tab="tab-encoders">encoders.c</button>
           <button class="tab-btn" data-tab="tab-sensores">sensores.c</button>
           <button class="tab-btn" data-tab="tab-motores">motores.c</button>
+          <button class="tab-btn" data-tab="tab-usart">usart.c</button>
+          <button class="tab-btn" data-tab="tab-timer1">timer1.c</button>
         </div>
 
         <div class="code-panel active" id="tab-main">
@@ -1135,116 +1137,139 @@
 #include "motores.h"
 #include "pid_direcao.h"
 
-#define TEMPO_START_100ms 50
+//#define TEMPO_START_100ms 50
 uint8_t sistema_ativo = 0;
-uint8_t contador_btn = 0;
+//uint8_t contador_btn = 0;
 uint8_t contador_led = 0;
 
 uint16_t RPM_left = 0;
-uint16_t RPM_right = 0;
+uint16_t RPM_right= 0;
 uint16_t sonar_distance = 0;
 uint8_t obstaculo = 0;   // 1 = há obstáculo e os motores ficam parados
+uint8_t obstaculo_ant = 0;
+uint8_t ciclos_kick = 0;
 
 int main(void)
 {
-    char msg[100];
-    DDRD &amp;= ~(1 &lt;&lt; PIN_BTN_START);
-    PORTD |= (1 &lt;&lt; PIN_BTN_START);
-    PORTB |= (1 &lt;&lt; PIN_LED_1HZ);
+	char msg[100];
+	DDRD &amp;=~(1&lt;&lt;PIN_BTN_START);
+	PORTD |= (1&lt;&lt;PIN_BTN_START);
+	PORTB |= (1&lt;&lt;PIN_LED_1HZ);
+	
+	timer1_sonar_inic();
+	timer2_inic();
+	usart_inic();
+	encoders_init();
+	sonar_init();
+	ADC_Init();
+	motores_init();
+	PID_Direcao_Init();
+	PID_Direcao_Teste_RETA();
 
-    timer1_sonar_inic();
-    timer2_inic();
-    usart_inic();
-    encoders_init();
-    sonar_init();
-    ADC_Init();
-    motores_init();
-    PID_Direcao_Init();
-    PID_Direcao_Teste_RETA();
+	// Motores configurados para avançar no pid_direcao
+	
+	sei();
+	
+	while (1)
+	{
+		// Aquisição dos sensores e controlo de direção a cada 10 ms
+		if (timer2_10ms())
+		{
+			if(sistema_ativo ==0){
+				motores_set_pwm(0,0);
+			}
+			else{
+				if (obstaculo)
+				{
+					motores_set_pwm(0,0);
+					PID_Direcao_Init();
+					obstaculo_ant = 1;
+					ciclos_kick = 0;
+				}
+				else{
+					if (obstaculo_ant == 1)
+					{
+						obstaculo_ant = 0;
+						ciclos_kick = 10; //10*10ms = 100ms de impulso
+					}
+					
+					if(ciclos_kick &gt; 0){
+						ciclos_kick --;
+						motores_set_entradas(0,1,0,1); //garantir sentido frente
+						motores_set_pwm(135,128); //30 acima do PWM da reta
+						
+					}
+					
+					else{
+						// Ler os três sensores e classificar preto/branco
+					Sensores_Read();
 
-    // Motores configurados para avançar no pid_direcao
-    sei();
+					// Calcular o erro e identificar o estado da linha
+					Calcular_Erro_Linha();
 
-    while (1)
-    {
-        // Aquisição dos sensores e controlo de direção a cada 10 ms
-        if (timer2_10ms())
-        {
-            if (sistema_ativo == 0)
-            {
-                motores_set_pwm(0, 0);
-            }
-            else
-            {
-                if (obstaculo)
-                {
-                    motores_set_pwm(0, 0);
-                    PID_Direcao_Init();
-                }
-                else
-                {
-                    // Ler os três sensores e classificar preto/branco
-                    Sensores_Read();
+					// Calcular a correção de direção
+					PID_Direcao_Update();
 
-                    // Calcular o erro e identificar o estado da linha
-                    Calcular_Erro_Linha();
+					// Aplicar os duty-cycles aos motores - 500L permite ajustar ao valor inteiro mais próximo
+					motores_set_pwm((uint8_t)(pwm_ref_esq),(uint8_t)(pwm_ref_dir));
+						
+					}
+					
+					
+				}
+			}
+			
+			
+		}
 
-                    // Calcular a correção de direção
-                    PID_Direcao_Update();
 
-                    // Aplicar os duty-cycles aos motores
-                    motores_set_pwm((uint8_t)(pwm_ref_esq), (uint8_t)(pwm_ref_dir));
-                }
-            }
-        }
+		if(timer2_20ms()){
+			
+		}
+		
+		
+		if(timer2_100ms()){
+			if (!sistema_ativo)
+			{
+				PORTB|= (1&lt;&lt;PIN_LED_1HZ);
+				
+				if(!(PIND &amp; (1&lt;&lt;PIN_BTN_START))){
+					
+					sistema_ativo = 1;
+					contador_led = 0;
+				}
+				
+			}
+			else{
+				if (sistema_ativo)
+				{
+					contador_led++;
+					if(contador_led &gt;=5){
+						PORTB^=(1&lt;&lt;PIN_LED_1HZ);
+						contador_led = 0;
+					}
+				}
+				
+			}
+			
+			encoders_calcula_rpm();
 
-        if (timer2_20ms())
-        {
-            // encoders_calcula_rpm();
-        }
-
-        if (timer2_100ms())
-        {
-            if (!sistema_ativo)
-            {
-                PORTB |= (1 &lt;&lt; PIN_LED_1HZ);
-
-                if (!(PIND &amp; (1 &lt;&lt; PIN_BTN_START)))
-                {
-                    contador_btn++;
-                    if (contador_btn &gt;= TEMPO_START_100ms)
-                    {
-                        sistema_ativo = 1;
-                        contador_btn = 0;
-                        contador_led = 0;
-                    }
-                }
-                else
-                {
-                    contador_btn = 0;
-                }
-            }
-            else
-            {
-                contador_led++;
-                if (contador_led &gt;= 5)
-                {
-                    PORTB ^= (1 &lt;&lt; PIN_LED_1HZ);
-                    contador_led = 0;
-                }
-            }
-
-            encoders_calcula_rpm();
-            RPM_left = encoder_get_rpm_left();
-            RPM_right = encoder_get_rpm_right();
-            sonar_trigger();
-            sonar_distance = sonar_distance_cm();
-            obstaculo = Atualiza_Obstaculo(obstaculo, sonar_distance);
-
-            snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
-            usart_print(msg);
-        }
-    }
+			RPM_left = encoder_get_rpm_left();
+			RPM_right = encoder_get_rpm_right();
+			sonar_trigger();                                // dispara; a resposta chega nos próximos ms
+			sonar_distance = sonar_distance_cm();           // lê a última medida concluída
+			obstaculo = Atualiza_Obstaculo(obstaculo, sonar_distance);
+			
+			
+			
+			
+			//snprintf(msg, sizeof(msg), "Encoders (Right: %u | Left: %u)\r\n", RPM_right, RPM_left);
+			snprintf(msg, sizeof(msg), "RPM (R:%u | L:%u) | PWM (R:%d | L:%d)\r\n",
+			RPM_right, RPM_left, pwm_ref_dir, pwm_ref_esq);
+			usart_print(msg);
+			
+		}
+	}
 }</code></pre>
         </div>
 
@@ -1259,28 +1284,28 @@ int main(void)
 /* ============================================================================
    Controlo de Direção do AGV (PID em ponto fixo)
    ----------------------------------------------------------------------------
-- PWM final em valores normais (0..255)
-- Tempo de ciclo esperado: 10 ms (chamado dentro de timer2_10ms)
-- Fórmula base de cada roda: PWM = PWM_MIN + velocidade
-- Ganhos multiplicados por 1000 (ESCALA = 1000L) para evitar float no AVR
+   - PWM final em valores normais (0..255)
+   - Tempo de ciclo esperado: 10 ms (chamado dentro de timer2_10ms)
+   - Fórmula base de cada roda: PWM = PWM_MIN + velocidade
+   - Ganhos multiplicados por 1000 (ESCALA = 1000L) para evitar float no AVR
    ============================================================================ */
 
 // ---------------------- 1. AJUSTES DE HARDWARE E VELOCIDADE ------------------
 
 // PWM mínimo para vencer o atrito estático de cada motor (valores calibrados)
-#define PWM_MIN_ESQ        94
-#define PWM_MIN_DIR        71
+#define PWM_MIN_ESQ        80
+#define PWM_MIN_DIR        73
 
 // Velocidade em reta (PWM acima do mínimo)
-#define VEL_BASE_ESQ       31
-#define VEL_BASE_DIR       20
+#define VEL_BASE_ESQ       25
+#define VEL_BASE_DIR       25
 
 // ---------------------- 2. GANHOS DO PID (x1000) -----------------------------
 
 #define ESCALA             1000L
-#define KP                 4000L    // 4,00 : reage ao desvio atual
-#define KI                 20L      // 0,02 : corrige desvios persistentes (ex: atrito não linear)
-#define KD                 7000L    // 7,00 : trava oscilações / reage à rapidez do erro
+#define KP                 2750L    // 4,00 : reage ao desvio atual
+#define KI                 10L      // 0,02 : corrige desvios persistentes (ex: atrito não linear)
+#define KD                 2500L    // 7,00 : trava oscilações / reage à rapidez do erro
 
 #define INTEGRAL_MAX       150L     // limite do erro acumulado (anti-windup)
 
@@ -1296,13 +1321,12 @@ int main(void)
 
 // ---------------------- 4. TRATAMENTO DE LINHA PERDIDA -----------------------
 
-#define TOLERANCIA_PERDA   5		// 5 ciclos (50 ms) a manter o último comando
+#define TOLERANCIA_PERDA   8		// 10 ciclos (100 ms) a manter o último comando
 #define TEMPO_BUSCA        250		// 250 ciclos (2,5 s) a procurar a linha antes de parar
-#define TEMPO_RECUO		   25		// até ao ciclo 25 (250ms a recuar para voltar à fita)
-#define VEL_RECUO_ESQ	   -25
-#define VEL_RECUO_DIR	   -20	
-#define VEL_BUSCA_ESQ      50       // velocidade da roda de fora durante a busca
-#define  VEL_BUSCA_DIR     40	
+#define TEMPO_RECUO		   0	// até ao ciclo 25 (250ms a recuar para voltar à fita)	
+#define VEL_BUSCA_ESQ      28       // velocidade da roda de fora durante a busca
+#define  VEL_BUSCA_DIR     32	
+
 
 // ---------------------- 5. VARIÁVEIS DO MÓDULO -------------------------------
 
@@ -1324,9 +1348,9 @@ static int16_t PWM_Roda(int16_t velocidade, uint8_t pwm_min)
 {
 	if(velocidade == 0) return 0;
 	
-	if(velocidade &lt; 0) velocidade = -velocidade; //módulo para o cálculo PWM
+	if(velocidade &lt;0) velocidade = -velocidade; //módulo para o cálculo PWM
 	
-	if(velocidade &lt; 10 &amp;&amp; velocidade &gt; 0) velocidade = 10;
+	if(velocidade&lt;10 &amp;&amp; velocidade &gt;0) velocidade = 10;
 	
     int16_t pwm = pwm_min + velocidade;
     if (pwm &gt;= 255)
@@ -1341,12 +1365,12 @@ static void Definir(int16_t vel_esq, int16_t vel_dir)
 	uint8_t esq_in1 = 0, esq_in2 = 1; //frente por defeito
 	uint8_t dir_in3 = 0, dir_in4 = 1; //frente por defeito
 	
-	if(vel_esq &lt; 0){
+	if(vel_esq &lt;0){
 		esq_in1 = 1;
 		esq_in2 = 0; //esquerda para trás
 	}
 	
-	if(vel_dir &lt; 0){
+	if(vel_dir &lt;0){
 		dir_in3 = 1;
 		dir_in4 = 0; //direita para trás
 	}
@@ -1383,7 +1407,7 @@ void PID_Direcao_Update(void)
         if (amostras_perdida &lt; 255)
             amostras_perdida++;
 
-        // 1. Pequena tolerância: mantém o último comando (ignora pequenas falhas na fita)
+        //1. Pequena tolerância: Nos primeiros 100 ms mantém o último comando (ignora pequenas falhas na fita)
         if (amostras_perdida &lt;= TOLERANCIA_PERDA)
             return;
 
@@ -1391,23 +1415,22 @@ void PID_Direcao_Update(void)
         integral       = 0;
         correcao_atual = 0;
 
-		// 2. Recua um pouco para voltar a detetar a linha que ficou para trás
-		if(amostras_perdida &lt;= TEMPO_RECUO){
-			Definir(VEL_RECUO_ESQ,VEL_RECUO_DIR);
+		//2. Recua um pouco para voltar a detetar a linha que ficou para trás
+		if(amostras_perdida &lt;=TEMPO_RECUO){
+			Definir(-VEL_BUSCA_ESQ,-VEL_BUSCA_DIR);
 		}
-		// 3. Se não apanhou a recuar, gira sobre o eixo para o último lado onde viu preto
-        else if (amostras_perdida &lt;= TEMPO_BUSCA)
-		{
-			if(ultimo_lado &gt; 0){
-				Definir(VEL_BUSCA_ESQ,VEL_RECUO_DIR);// procura virando à direita
-			}
-			else{
-				Definir(VEL_RECUO_ESQ,VEL_BUSCA_DIR); // procura virando à esquerda
-			}
+		
+		//3. Se não apanhou a recuar, gira sobre o eixo para o último lado onde viu preto
+		
+		else if (amostras_perdida &lt;= TEMPO_BUSCA) {
+			if (ultimo_lado &gt; 0)
+			Definir(VEL_BUSCA_ESQ, -VEL_BUSCA_DIR);
+			else
+			Definir(-VEL_BUSCA_ESQ, VEL_BUSCA_DIR);
 		}
-        else
-            Definir(0, 0);                // não encontrou após 2,5 s: pára
-
+		else {
+			Definir(0, 0);
+		}
         return;
     }
 
@@ -1440,13 +1463,14 @@ void PID_Direcao_Update(void)
     if (erro != 0)
         ultimo_lado = (erro &gt; 0) ? 1 : -1;
 	
-	// Curva Fechada (erro = +-2): ação imediata, pára a roda de dentro
+		
+	//Curva Fechada (erro = +-2): ação imeadiata, pára a roda de dentro
 	if(erro == 2){
 		ultimo_lado		= 1;
 		erro_anterior	= erro;
 		integral		= 0;
 		correcao_atual	= 0;
-		Definir(VEL_BUSCA_ESQ,0);
+		Definir(VEL_BUSCA_ESQ,-VEL_BUSCA_DIR);
 		return;
 	}
 	
@@ -1455,13 +1479,13 @@ void PID_Direcao_Update(void)
 		erro_anterior	= erro;
 		integral		= 0;
 		correcao_atual	= 0;
-		Definir(0,VEL_BUSCA_DIR);
+		Definir(-VEL_BUSCA_ESQ,VEL_BUSCA_DIR);
 		return;
 	}
 	
 	if(erro == 0){
-		if(integral &gt; 0) integral--;
-		else if (integral &lt; 0) integral++;
+		if(integral&gt;0) integral--;
+		else if (integral &lt;0) integral ++;
 	}
 	
 	if(erro == -1 || erro == 1){
@@ -1491,8 +1515,10 @@ void PID_Direcao_Update(void)
     if (delta &lt; -PASSO_CORRECAO) delta = -PASSO_CORRECAO;
     correcao_atual += delta;
 
+    // Aplica às duas rodas (correção positiva = virar à direita
+			
 	// Correção positiva = virar à direita (acelera esq., abranda dir.)
-	Definir(VEL_BASE_ESQ + (int16_t)correcao_atual, VEL_BASE_DIR - (int16_t)correcao_atual);
+	Definir(VEL_BASE_ESQ + (int16_t)correcao_atual,VEL_BASE_DIR - (int16_t)correcao_atual);
 }</code></pre>
         </div>
 
@@ -1503,29 +1529,31 @@ void PID_Direcao_Update(void)
 #include "pinout.h"
 #include "timer2.h"
 
-static volatile uint8_t contador_10ms = 0, contador_20ms = 0, contador_50ms = 0, contador_100ms = 0;
+static volatile uint8_t contador_10ms = 0, contador_20ms= 0, contador_50ms = 0, contador_100ms = 0;
 
-static volatile uint8_t flag_10ms = 0, flag_20ms = 0, flag_50ms = 0, flag_100ms = 0;
+static volatile uint8_t flag_10ms = 0, flag_20ms = 0, flag_50ms = 0, flag_100ms =0;
 
 void timer2_inic(void){
 	
-	// PORTB -&gt; PB1 saída led 1Hz
-	DDRB |= (1 &lt;&lt; PIN_LED_1HZ);
-	PORTB &amp;= ~(1 &lt;&lt; PIN_LED_1HZ);
+	//PORTB -&gt; PB1 sa?da led 1Hz
+	DDRB |= (1&lt;&lt;PIN_LED_1HZ);
+	PORTB &amp;=~(1&lt;&lt;PIN_LED_1HZ);
 	
-	// Cristal de 12MHz
-	// gerar uma base de tempo de T_ISR = 0,667ms
-	// f_ISR = 1500Hz
-	// 1500 interrupcoes corresponde a 1s
-	// 750 interrupcoes corresponde a 500ms perfeito para o led de 1Hz
-	// 500ms ligado e 500ms desligado
+	//Cristal de 12MHz
+	//gerar uma base de tempo de T_ISR= 0,667ms
+	//f_ISR = 1500Hz
+	//1500 interrupcoes corresponde a 1s
+	//750 interrupcoes corresponde a 500ms perfeito para o led de 1Hz
+	//500ms ligado e 500ms desligado
 	
-	TCCR2A = (1 &lt;&lt; WGM21); // Modo CTC
-	TCCR2B = (1 &lt;&lt; CS22);  // Prescaler de 64
+	TCCR2A =(1&lt;&lt;WGM21); //Modo CTC
+	TCCR2B =(1&lt;&lt;CS22); //Prescaler de 64
 	TCNT2 = 0;
 	OCR2A = 124;
-	TIMSK2 = (1 &lt;&lt; OCIE2A); // Autorização de geração da interrupção do Timer 2
+	TIMSK2 = (1&lt;&lt;OCIE2A); //Autorização de geração da interrupção do Timer 2
 }
+
+
 
 uint8_t timer2_10ms(void){
 	if(flag_10ms == 1){
@@ -1560,14 +1588,14 @@ uint8_t timer2_100ms(void){
 }
 
 ISR(TIMER2_COMPA_vect){
-	contador_10ms++;	
+	contador_10ms ++;	
 	
 	if(contador_10ms == 15){
 		flag_10ms = 1;
 		contador_10ms = 0;
-		contador_20ms++;
-		contador_50ms++;
-		contador_100ms++;
+		contador_20ms ++;
+		contador_50ms ++;
+		contador_100ms ++;
 	}
 	
 	if(contador_20ms == 2){
@@ -1584,6 +1612,7 @@ ISR(TIMER2_COMPA_vect){
 		flag_100ms = 1;
 		contador_100ms = 0;
 	}
+	
 }</code></pre>
         </div>
 
@@ -1595,11 +1624,11 @@ ISR(TIMER2_COMPA_vect){
 #include &lt;avr/interrupt.h&gt;
 
 #if (F_CPU == 12000000UL)
-#define TRIG_PULSE_TICKS 16 // 16 * 0,667us = 10,67us
+#define TRIG_PULSE_TICKS 16 //16 * 0,667us = 10,67us
 #define TIME_TICK 2/3
 #elif (F_CPU == 8000000UL)
-#define TRIG_PULSE_TICKS 11 // 11 * 1us = 11us
-#define TIME_TICK 1
+#define TRIG_PULSE_TICKS 11 //11 * 1us = 11us
+#define  TIME_TICK 1
 #else
 #error "Unsupported F_CPU value"
 #endif
@@ -1618,43 +1647,45 @@ void timer1_sonar_inic(void){
 	TCCR1B = 0;
 	TCNT1 = 0;
 	TIMSK1 = 0;
-	TCCR1B = (1 &lt;&lt; CS11); // Prescaler 8
+	TCCR1B = (1&lt;&lt;CS11); // Prescaler 8
 }
 
 void sonar_init(void){
-	DDRD |= (1 &lt;&lt; PIN_SONAR_TRIG);
-	DDRD &amp;= ~(1 &lt;&lt; PIN_SONAR_ECHO);
-	PORTD &amp;= ~(1 &lt;&lt; PIN_SONAR_TRIG);
-	EICRA |= (1 &lt;&lt; ISC00);
-	EICRA &amp;= ~(1 &lt;&lt; ISC01);
-	EIMSK |= (1 &lt;&lt; INT0);
+
+	DDRD|= (1&lt;&lt;PIN_SONAR_TRIG);
+	DDRD&amp;=~(1&lt;&lt;PIN_SONAR_ECHO);
+	PORTD&amp;=~(1&lt;&lt;PIN_SONAR_TRIG);
+	EICRA |=(1&lt;&lt;ISC00);
+	EICRA &amp;=~(1&lt;&lt;ISC01);
+	EIMSK |=(1&lt;&lt;INT0);
 	timer1_sonar_inic();
 }
 
 void sonar_trigger(void){
 	uint16_t t_inicio = TCNT1;
-	PORTD |= (1 &lt;&lt; PIN_SONAR_TRIG);
+	PORTD|=(1&lt;&lt;PIN_SONAR_TRIG);
 
-	while((uint16_t)(TCNT1 - t_inicio) &lt; TRIG_PULSE_TICKS){
-		// Fica aqui durante o tempo do pulso de trigger
+	while((uint16_t)(TCNT1-t_inicio)&lt;TRIG_PULSE_TICKS){
+		//Fica aqui durante o tempo do pulso de trigger
 	}
 
-	PORTD &amp;= ~(1 &lt;&lt; PIN_SONAR_TRIG);
+	PORTD&amp;=~(1&lt;&lt;PIN_SONAR_TRIG);
 }
 
 uint16_t sonar_ticks(void){
 	if(flag_echo){
 		flag_echo = 0;
-		ultimo_tempo = (uint32_t)ticks * TIME_TICK;
-		return ultimo_tempo;
+		ultimo_tempo = (uint32_t)ticks*TIME_TICK;
+		return ticks*TIME_TICK;
 	}
 	return ultimo_tempo;
 }
 
 uint16_t sonar_distance_cm(void){
 	uint32_t t = sonar_ticks();
-	return (t * 343) / 20000; // Velocidade do som = 343,42 m/s
+	return (t*343)/20000; // Velocidade do som = 343,42 m/s
 }
+
 
 // Decide se há obstáculo, a partir da distância medida e do estado atual
 uint8_t Atualiza_Obstaculo(uint8_t atual, uint16_t dist)
@@ -1668,13 +1699,15 @@ uint8_t Atualiza_Obstaculo(uint8_t atual, uint16_t dist)
 ISR(INT0_vect){
 	static uint16_t t1 = 0;
 	uint16_t t2 = 0;
-	if(PIND &amp; (1 &lt;&lt; PIN_SONAR_ECHO)){
+	if(PIND &amp; (1&lt;&lt;PIN_SONAR_ECHO)){
 		t1 = TCNT1;
 	}
 	else{
 		t2 = TCNT1;
 		ticks = t2 - t1;
 		flag_echo = 1;
+		
+
 	}
 }</code></pre>
         </div>
@@ -1738,7 +1771,8 @@ ISR(PCINT1_vect)
 	estado_anterior = estado_atual;
 }
 
-// Calcula RPM a cada 100 ms (PPR = 40)
+// Calcula RPM a cada 50 ms -&gt; Resolução de 30 RPM por pulso (para PPR = 40)
+// Nota: se chamares a cada 20 ms, troca '* 30' por '* 75'
 void encoders_calcula_rpm(void)
 {
 	uint16_t pulsos_A;
@@ -1754,7 +1788,7 @@ void encoders_calcula_rpm(void)
 	}
 
 	// RPM = (pulsos * 60) / (PPR * T)
-	// PPR = 40 pulsos/volta, T = 100 ms = 0,10 s =&gt; 60 / (40 * 0,1) = 15
+	// PPR = 40 pulsos/volta, T = 100 ms = 0,10 s  =&gt;  60 / (40 * 0,1) = 10
 	rpm_left = pulsos_A * 15;
 	rpm_right = pulsos_B * 15;
 }
@@ -1819,26 +1853,26 @@ uint8_t estado_linha = LINHA_OK;
 
 void ADC_Init(void)
 {
-	ADMUX = (1 &lt;&lt; REFS0); // Configuração da tensão de referência do ADC -&gt; AREF = AVCC = 5V
+	ADMUX = (1 &lt;&lt; REFS0); //Configuração da tensão de referência do ADC -&gt; AREF = AVCC = 5V
 
-	ADCSRA = (1 &lt;&lt; ADEN) |  // Ativa o ADC
-	         (1 &lt;&lt; ADPS2) | // Configuração do prescaler = 64
-	         (1 &lt;&lt; ADPS1);  // Configuração do prescaler = 64
+	ADCSRA = (1 &lt;&lt; ADEN) |  //Ativa o ADC
+	(1 &lt;&lt; ADPS2)|  //Configuração do prescaler = 64
+	(1 &lt;&lt; ADPS1);  //Configuração do prescaler = 64
 
-	DIDR0 = (1 &lt;&lt; ADC0D) |  // Desativação do buffer da entrada analógica de PC0
-	        (1 &lt;&lt; ADC1D) |  // Desativação do buffer da entrada analógica de PC1
-	        (1 &lt;&lt; ADC2D);   // Desativação do buffer da entrada analógica de PC2
+	DIDR0 = (1 &lt;&lt; ADC0D) | //Desativação do buffer da entrada analógica de PC0
+	(1 &lt;&lt; ADC1D) | //Desativação do buffer da entrada analógica de PC1
+	(1 &lt;&lt; ADC2D);  //Desativação do buffer da entrada analógica de PC2
 }
 
 uint16_t Read_ADC(uint8_t canal)
 {
-	ADMUX = (ADMUX &amp; 0xF0) | (canal &amp; 0x0F); // Seleção do canal do ADC
+	ADMUX = (ADMUX &amp; 0xF0) | (canal &amp; 0x0F); //Seleção do canal do ADC
 
-	ADCSRA |= (1 &lt;&lt; ADSC); // Início da conversão
+	ADCSRA |= (1 &lt;&lt; ADSC); //Início da conversão
 
-	while (ADCSRA &amp; (1 &lt;&lt; ADSC)); // Espera até que a conversão acabe (ADSC = 0)
+	while (ADCSRA &amp; (1 &lt;&lt; ADSC)); //Espera até que a conversão acabe (ADSC = 0)
 
-	return ADC; // Retorna o valor HIGH e LOW do ADC -&gt; ADCH &amp; ADCL (0 - 1023)
+	return ADC; //Retorna o valor HIGH e LOW do ADC -&gt; ADCH &amp; ADCL (0 - 1023)
 }
 
 void Sensores_Read(void)
@@ -1849,9 +1883,14 @@ void Sensores_Read(void)
 	adc_dir  = Read_ADC(2);
 
 	// Classificação dos sensores
-	sensor_esq = (adc_esq &lt; LIMIAR_ESQ) ? PRETO : BRANCO;
-	sensor_cent = (adc_cent &lt; LIMIAR_CENT) ? PRETO : BRANCO;
-	sensor_dir = (adc_dir &lt; LIMIAR_DIR) ? PRETO : BRANCO;
+	sensor_esq = (adc_esq &lt; LIMIAR_ESQ)
+	? PRETO : BRANCO;  //Se a condição for TRUE -&gt; PRETO / FALSE -&gt; BRANCO
+
+	sensor_cent = (adc_cent &lt; LIMIAR_CENT)
+	? PRETO : BRANCO;
+
+	sensor_dir = (adc_dir &lt; LIMIAR_DIR)
+	? PRETO : BRANCO;
 }
 
 void Calcular_Erro_Linha(void)
@@ -1859,47 +1898,57 @@ void Calcular_Erro_Linha(void)
 	uint8_t padrao;
 
 	// Construção do padrão binário
-	padrao = (sensor_esq &lt;&lt; 2) | (sensor_cent &lt;&lt; 1) | sensor_dir;
+	padrao = (sensor_esq &lt;&lt; 2) |
+	(sensor_cent &lt;&lt; 1) |
+	sensor_dir;
 
 	switch (padrao)
 	{
-		case 0b100: // Torto para a direita
-			erro_linha = -2;
-			estado_linha = LINHA_OK;
-			break;
+		case 0b100:
+		//Torto para a direita
+		erro_linha = -2;
+		estado_linha = LINHA_OK;
+		break;
 
-		case 0b110: // Deslocado para a direita
-			erro_linha = -1;
-			estado_linha = LINHA_OK;
-			break;
+		case 0b110:
+		//Deslocado para a direita
+		erro_linha = -1;
+		estado_linha = LINHA_OK;
+		break;
 
-		case 0b010: // Centrado
-			erro_linha = 0;
-			estado_linha = LINHA_OK;
-			break;
+		case 0b010:
+		//Centrado
+		erro_linha = 0;
+		estado_linha = LINHA_OK;
+		break;
 
-		case 0b011: // Deslocado para a esquerda
-			erro_linha = 1;
-			estado_linha = LINHA_OK;
-			break;
+		case 0b011:
+		//Deslocado para a esquerda
+		erro_linha = 1;
+		estado_linha = LINHA_OK;
+		break;
 
-		case 0b001: // Torto para a esquerda
-			erro_linha = 2;
-			estado_linha = LINHA_OK;
-			break;
+		case 0b001:
+		//Torto para a esquerda
+		erro_linha = 2;
+		estado_linha = LINHA_OK;
+		break;
 
-		case 0b111: // Os três sensores detetam preto
-			erro_linha = 0;
-			estado_linha = INTERSEC;
-			break;
+		case 0b111:
+		// Os três sensores detetam preto
+		erro_linha = 0;
+		estado_linha = INTERSEC;
+		break;
 
-		case 0b000: // Nenhum sensor deteta a linha
-			estado_linha = LINHA_PERDIDA;
-			break;
+		case 0b000:
+		// Nenhum sensor deteta a linha
+		estado_linha = LINHA_PERDIDA;
+		break;
 
-		case 0b101: // Padrão não definido na calibração
-			estado_linha = PADRAO_INVALIDO;
-			break;
+		case 0b101:
+		// Padrão não definido na calibração
+		estado_linha = PADRAO_INVALIDO;
+		break;
 	}
 }</code></pre>
         </div>
@@ -1912,35 +1961,44 @@ void Calcular_Erro_Linha(void)
 
 #define MOTORES_IN_MASK  ((1 &lt;&lt; PIN_MOT_IN1) | (1 &lt;&lt; PIN_MOT_IN2) | (1 &lt;&lt; PIN_MOT_IN3) | (1 &lt;&lt; PIN_MOT_IN4))
 
+
 void motores_init(void) {
 	// Configurar pinos de direção do L298N como saída e a nível baixo (parados)
 	DDRB |= MOTORES_IN_MASK;
 	PORTB &amp;= ~MOTORES_IN_MASK;
 	
-	// INIC. TIMER 0 -&gt; PWM dos motores
-	// Configuração dos pinos do T/C0 como saída PD5(OC0B) e PD6(OC0A)
+	//INIC. TIMER 0 -&gt; PWM dos motores
+	//Configuração dos pinos do T/C0 como saída PD5(OC0B) e PD6(OC0A)
 	DDRD |= (1 &lt;&lt; PIN_PWM_ENA) | (1 &lt;&lt; PIN_PWM_ENB);
 	// Inicialização do PWM a zero
 	OCR0A = 0;
 	OCR0B = 0;
 	// Configurar Timer0 em Fast PWM
-	TCCR0A = (1 &lt;&lt; COM0A1) | (1 &lt;&lt; COM0B1) | (1 &lt;&lt; WGM01) | (1 &lt;&lt; WGM00);
+	TCCR0A = (1 &lt;&lt; COM0A1) | (1 &lt;&lt; COM0B1) | (1 &lt;&lt; WGM01)  | (1 &lt;&lt; WGM00);
 	// Prescaler = 8
-	TCCR0B = (1 &lt;&lt; CS01); // F_PWM = 5,86 kHz
+	TCCR0B = (1 &lt;&lt; CS01); //F_PWM = 5,86 kHz
 }
 
-void motores_set_entradas(uint8_t in1, uint8_t in2, uint8_t in3, uint8_t in4)
+void motores_set_entradas(uint8_t in1,
+uint8_t in2,
+uint8_t in3,
+uint8_t in4)
 {
 	uint8_t estado = 0;
 
-	if (in1) estado |= (1 &lt;&lt; PIN_MOT_IN1);
-	if (in2) estado |= (1 &lt;&lt; PIN_MOT_IN2);
-	if (in3) estado |= (1 &lt;&lt; PIN_MOT_IN3);
-	if (in4) estado |= (1 &lt;&lt; PIN_MOT_IN4);
+	if (in1)
+	estado |= (1 &lt;&lt; PIN_MOT_IN1);
+	if (in2)
+	estado |= (1 &lt;&lt; PIN_MOT_IN2);
+	if (in3)
+	estado |= (1 &lt;&lt; PIN_MOT_IN3);
+	if (in4)
+	estado |= (1 &lt;&lt; PIN_MOT_IN4);
 
 	// Atualizar apenas os pinos associados aos motores
 	PORTB = (PORTB &amp; ~MOTORES_IN_MASK) | estado;
 }
+
 
 void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
 {
@@ -1949,21 +2007,99 @@ void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
 }</code></pre>
         </div>
 
+        <!-- [ALTERAÇÃO 10] Novo ficheiro -->
+        <div class="code-panel" id="tab-timer1">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include &lt;util/atomic.h&gt;
+#include "timer1.h"
+
+void timer1_sonar_init(void){
+	TCCR1A = 0;                 // Modo Normal
+	TCCR1B = 0;                 // Desliga o timer temporariamente
+	TCNT1 = 0;                  // Reset counter
+	TIMSK1 = 0;                 // Desativa interrupções do Timer1
+	TCCR1B = (1 &lt;&lt; CS11);       // Prescaler 8
+}
+
+uint16_t timer1_sonar_ticks(void){
+	uint16_t ticks;
+	ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+		ticks = TCNT1;
+	}
+	return ticks;
+}</code></pre>
+        </div>
+
+        <!-- [ALTERAÇÃO 10] Novo ficheiro -->
+        <div class="code-panel" id="tab-usart">
+          <button class="copy-btn" onclick="copiarCodigo(this)">Copiar</button>
+          <pre><code>#include &lt;avr/io.h&gt;
+#include &lt;avr/interrupt.h&gt;
+#include "pinout.h"
+#include "usart.h"
+
+#define UBRR_value ((F_CPU/(16UL *9600UL))-1)
+volatile char rx_byte = 0;
+
+#define TX_TAM 128   // potência de 2
+static volatile char tx_buf[TX_TAM];
+static volatile uint8_t tx_in = 0, tx_out = 0;
+
+void usart_inic(void){
+	UBRR0H =(uint8_t)(UBRR_value &gt;&gt; 8);
+	UBRR0L =(uint8_t)(UBRR_value);
+	UCSR0A =0;
+	UCSR0B =(1&lt;&lt;RXEN0)|(1&lt;&lt;TXEN0)|(1&lt;&lt;RXCIE0);
+	UCSR0C =(1&lt;&lt;UCSZ01)|(1&lt;&lt;UCSZ00);
+	
+}
+
+ISR(USART_RX_vect){
+	rx_byte = UDR0;
+}
+
+// Coloca o byte na fila; só espera se a fila estiver cheia.
+// Requer interrupções ativas (sei).
+void usart_transmit(char dado){
+	uint8_t seguinte = (tx_in + 1) &amp; (TX_TAM - 1);
+	while(seguinte == tx_out);
+	tx_buf[tx_in] = dado;
+	tx_in = seguinte;
+	UCSR0B |= (1&lt;&lt;UDRIE0);
+}
+
+ISR(USART_UDRE_vect){
+	if(tx_in == tx_out){
+		UCSR0B &amp;= ~(1&lt;&lt;UDRIE0);   // fila vazia
+		return;
+	}
+	UDR0 = tx_buf[tx_out];
+	tx_out = (tx_out + 1) &amp; (TX_TAM - 1);
+}
+
+void usart_print(const char *str){
+	while(*str){
+		usart_transmit(*str++);
+	}
+}</code></pre>
+        </div>
+
         <!-- SIMULADOR INTERATIVO PID -->
         <h3>Simulador Interativo de Controlo PID (Ponto Fixo ×1000)</h3>
         <div class="sim-box">
           <div class="sim-controls">
             <div class="ctrl">
-              <label>KP (×1000) <span id="valKP">4000</span></label>
-              <input type="range" id="inKP" min="500" max="12000" step="250" value="4000" />
+              <label>KP (×1000) <span id="valKP">2750</span></label>
+              <input type="range" id="inKP" min="500" max="12000" step="250" value="2750" />
             </div>
             <div class="ctrl">
-              <label>KI (×1000) <span id="valKI">20</span></label>
-              <input type="range" id="inKI" min="0" max="100" step="5" value="20" />
+              <label>KI (×1000) <span id="valKI">10</span></label>
+              <input type="range" id="inKI" min="0" max="100" step="5" value="10" />
             </div>
             <div class="ctrl">
-              <label>KD (×1000) <span id="valKD">7000</span></label>
-              <input type="range" id="inKD" min="0" max="12000" step="500" value="7000" />
+              <label>KD (×1000) <span id="valKD">2500</span></label>
+              <input type="range" id="inKD" min="0" max="12000" step="500" value="2500" />
             </div>
             <div class="ctrl">
               <label>INTEGRAL_MAX <span id="valIMAX">150</span></label>
@@ -1978,8 +2114,8 @@ void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
           <canvas id="pidCanvas" width="900" height="240"></canvas>
           <div class="sim-metrics">
             <div class="metric">Erro atual <strong id="mErro">0</strong></div>
-            <div class="metric">PWM Esquerdo <strong id="mPwmEsq">125</strong></div>
-            <div class="metric">PWM Direito <strong id="mPwmDir">91</strong></div>
+            <div class="metric">PWM Esquerdo <strong id="mPwmEsq">105</strong></div>
+            <div class="metric">PWM Direito <strong id="mPwmDir">98</strong></div>
             <div class="metric">Termo I (acum.) <strong id="mInt">0</strong></div>
           </div>
         </div>
@@ -2008,33 +2144,59 @@ void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
             <tbody>
               <tr>
                 <td><code>PWM_MIN_ESQ</code> / <code>PWM_MIN_DIR</code></td>
-                <td>94 / 71</td>
+                <td>80 / 73</td>
                 <td>Diferença provocada pelo atrito elevado na roda esquerda</td>
               </tr>
               <tr>
                 <td><code>VEL_BASE_ESQ</code> / <code>VEL_BASE_DIR</code></td>
-                <td>31 / 20</td>
-                <td>Compensação em malha aberta para reta</td>
+                <td>25 / 25</td>
+                <td>Velocidade em reta acima do PWM mínimo</td>
               </tr>
               <tr>
                 <td><code>KP</code> / <code>KI</code> / <code>KD</code> (×1000)</td>
-                <td>4000 / 20 / 7000</td>
-                <td>Equivalem a 4,00 / 0,02 / 7,00 em ciclo de 10&nbsp;ms</td>
+                <td>2750 / 10 / 2500</td>
+                <td>Equivalem a 2,75 / 0,01 / 2,50 em ciclo de 10&nbsp;ms</td>
               </tr>
               <tr>
                 <td><code>INTEGRAL_MAX</code></td>
                 <td>150</td>
-                <td>Limita o termo integral a ±3 unidades de PWM</td>
+                <td>Limita o termo integral a ±1,5 unidades de PWM</td>
               </tr>
               <tr>
                 <td>Histerese do Sonar (HC-SR04)</td>
                 <td>10&nbsp;cm / 13&nbsp;cm</td>
                 <td>Pára abaixo de 10&nbsp;cm; retoma acima de 13&nbsp;cm</td>
               </tr>
+<!-- [ALTERAÇÃO 11] Valores retirados do código -->
               <tr>
-                <td>Tempo de arranque (botão PD3)</td>
-                <td>5,0&nbsp;s (50 × 100&nbsp;ms)</td>
-                <td>LED PB1 passa de fixo a 1&nbsp;Hz</td>
+                <td>Arranque (botão PD3)</td>
+                <td>Imediato (leitura a cada 100&nbsp;ms)</td>
+                <td>LED PB1 passa de fixo a intermitente, 1&nbsp;Hz</td>
+              </tr>
+              <tr>
+                <td>Limiares CNY70 (esq. / centro / dir.)</td>
+                <td>542 / 544 / 529</td>
+                <td>Leitura do ADC abaixo do limiar é classificada como preto</td>
+              </tr>
+              <tr>
+                <td>Correção máxima / variação por ciclo</td>
+                <td>25 / 10</td>
+                <td>Saturação e rampa da correção em cada 10&nbsp;ms</td>
+              </tr>
+              <tr>
+                <td>Curva fechada (erro ±2)</td>
+                <td>PWM por sentido: 28 / 32 acima do mínimo</td>
+                <td>As rodas rodam em sentidos opostos</td>
+              </tr>
+              <tr>
+                <td>Linha perdida</td>
+                <td>80&nbsp;ms de tolerância; busca até 2,5&nbsp;s</td>
+                <td>Roda para o último lado onde viu a linha e depois pára</td>
+              </tr>
+              <tr>
+                <td>Impulso após obstáculo</td>
+                <td>PWM 135 / 128 durante 100&nbsp;ms</td>
+                <td>Ajuda a vencer o atrito no rearranque</td>
               </tr>
             </tbody>
           </table>
@@ -2062,7 +2224,7 @@ void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
         <p>
           Os testes demonstraram que o comportamento mecânico — em particular o atrito assimétrico entre motores — tem um
           impacto direto na afinação do PID. A utilização de <em>anti-windup</em>, compensação diferenciada de
-          <code>PWM_MIN</code> e deteção de encravamento via <em>encoder</em> permitiu mitigar estas limitações por software,
+          <code>PWM_MIN</code> permitiu mitigar estas limitações por software, com os <em>encoders</em> a fornecer a velocidade de cada roda,
           ficando a otimização mecânica das rodas como principal melhoria futura.
         </p>
       </div>
@@ -2198,8 +2360,8 @@ void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
         erroAnt = erro;
 
         let alvo = Math.round((termoP + termoI + termoD) / ESCALA);
-        if (alvo > 20) alvo = 20;
-        if (alvo < -20) alvo = -20;
+        if (alvo > 25) alvo = 25; // [ALTERAÇÃO 10]
+        if (alvo < -25) alvo = -25;
 
         velLat = velLat * 0.78 - alvo * 0.015;
         pos = Math.max(-2.2, Math.min(2.2, pos + velLat));
@@ -2208,8 +2370,8 @@ void motores_set_pwm(uint8_t pwm_esq, uint8_t pwm_dir)
         if (hist.length > 120) hist.shift();
 
         document.getElementById("mErro").textContent = erro;
-        document.getElementById("mPwmEsq").textContent = Math.max(0, Math.min(255, 94 + 31 + alvo));
-        document.getElementById("mPwmDir").textContent = Math.max(0, Math.min(255, 71 + 20 - alvo));
+        document.getElementById("mPwmEsq").textContent = Math.max(0, Math.min(255, 80 + 25 + alvo));
+        document.getElementById("mPwmDir").textContent = Math.max(0, Math.min(255, 73 + 25 - alvo));
         document.getElementById("mInt").textContent = integral;
       }
 
