@@ -327,6 +327,10 @@
       gap: 1.15rem;
       margin-top: 0.85rem;
     }
+    /* [ALTERAÇÃO 14] PCB e Esquemático: duas metades lado a lado */
+    .gallery-duas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gallery-duas .photo-slot img { object-fit: contain; background: #fff; }
+    @media (max-width: 700px) { .gallery-duas { grid-template-columns: 1fr; } }
     .photo-card {
       border: 1px solid #1e293b;
       border-radius: 12px;
@@ -639,18 +643,6 @@
   </nav>
 
   <main>
-    <!-- VÍDEO -->
-    <div class="video-banner">
-      <div class="video-placeholder">
-        <div class="play-icon">&#9654;</div>
-        <p><strong>Vídeo de Demonstração do AGV</strong></p>
-        <p style="font-size:0.85rem; margin-top:0.35rem; color:#94a3b8;">
-          Quando o vídeo estiver pronto, grava-o nesta mesma pasta como <code>video01.mp4</code> e substitui este placeholder.
-        </p>
-        <!-- <video controls src="video01.mp4"></video> -->
-      </div>
-    </div>
-
     <!-- INTRODUÇÃO -->
     <section id="introducao">
       <div class="section-header">
@@ -686,6 +678,8 @@
           <li>Detetar obstáculos com o sensor ultrassónico HC-SR04 e parar o veículo.</li>
           <li>Monitorizar as rodas com <em>encoders</em> óticos, medindo a velocidade de cada roda.</li>
           <li>Arrancar apenas após a pressão do botão de arranque, com sinalização por LED.</li>
+          <!-- [ALTERAÇÃO 12] HC-05 -->
+          <li>Enviar as RPM e o PWM das rodas por Bluetooth (HC-05), para acompanhar o funcionamento sem cabos.</li>
         </ul>
         <!-- [ALTERAÇÃO 2] FIM: OBJETIVOS -->
 
@@ -719,6 +713,8 @@
               <tr><td>Sensores de linha</td><td>5 × CNY70</td><td>3 × CNY70</td></tr>
               <tr><td>Driver dos motores</td><td>L293D</td><td>L298N</td></tr>
               <tr><td>Controlo de direção</td><td>Apenas PD (ganhos Kp e Kd)</td><td>PID em ponto fixo</td></tr>
+              <!-- [ALTERAÇÃO 12] HC-05 -->
+              <tr><td>Bluetooth</td><td>HC-05, com controlo remoto por aplicação Android</td><td>HC-05, apenas para telemetria</td></tr>
               <tr><td>Deteção de obstáculos</td><td>Não incluída (proposta como melhoria)</td><td>Sonar HC-SR04</td></tr>
               <tr><td><em>Encoders</em></td><td>Não descritos</td><td>2 <em>encoders</em> óticos</td></tr>
               <tr><td>PCB</td><td>Desenhada, mas não fabricada</td><td>Desenhada, fabricada e soldada</td></tr>
@@ -771,7 +767,7 @@
 <path class="w" d="M880 240V288" marker-end="url(#seta)"/><text class="l" x="915" y="268">potência</text>
 <g class=""><rect x="780" y="390" width="200" height="60" rx="8"/><text class="t" x="880.0" y="416.0">LED de estado</text><text x="880.0" y="435.0">1 Hz quando ativo</text></g>
 <path class="w" d="M610 420H778" marker-end="url(#seta)"/><text class="l" x="695" y="412">PB1</text>
-<g class=""><rect x="780" y="480" width="200" height="60" rx="8"/><text class="t" x="880.0" y="506.0">Bluetooth</text><text x="880.0" y="525.0">módulo série</text></g>
+<g class=""><rect x="780" y="480" width="200" height="60" rx="8"/><text class="t" x="880.0" y="506.0">Bluetooth</text><text x="880.0" y="525.0">HC-05 (série)</text></g>
 <path class="w" d="M610 510H778" marker-end="url(#seta)" marker-start="url(#seta)"/><text class="l" x="695" y="502">UART: PD0, PD1</text>
 <path class="w m" d="M880 350V590H10V403H18" marker-end="url(#seta)"/><text class="l" x="500" y="582">movimento das rodas (ligação mecânica)</text>
           </svg>
@@ -808,7 +804,7 @@
           </div>
           <div class="arch-card">
             <h4>Comunicação</h4>
-            <p>O módulo Bluetooth liga-se à porta série do microcontrolador. O programa principal envia por essa porta as RPM das duas rodas.</p>
+            <p><!-- [ALTERAÇÃO 12] HC-05 -->O módulo HC-05 liga-se à porta série (9600&nbsp;bit/s). A cada 100&nbsp;ms, o programa envia as RPM e o PWM das duas rodas.</p>
           </div>
         </div>
         <!-- [ALTERAÇÃO 5] FIM: ARQUITETURA -->
@@ -870,6 +866,8 @@
                 <td>Medição de RPM de cada roda</td>
                 <td><code>PC3</code> / <code>PC4</code> (<code>PCINT11</code> e <code>PCINT12</code>)</td>
               </tr>
+              <!-- [ALTERAÇÃO 12] HC-05 -->
+              <tr><td>Módulo Bluetooth HC-05</td><td>1</td><td>Telemetria de RPM e PWM</td><td><code>PD0</code> (RXD) / <code>PD1</code> (TXD), 9600&nbsp;bit/s</td></tr>
               <tr>
                 <td>Botão de arranque (PD3) + LED 1&nbsp;Hz (PB1)</td>
                 <td>1 + 1</td>
@@ -916,9 +914,15 @@
           <div class="arch-card"><h4>IRF9540N</h4><p>MOSFET de canal P na entrada da PCB, que protege contra a inversão de polaridade.</p>
             <!-- [ALTERAÇÃO 7] Imagem -->
             <img class="comp-img" src="irf9540n.jpg" alt="IRF9540N" /></div>
-          <div class="arch-card"><h4>Módulo Bluetooth</h4><p>Liga-se à porta série (PD0, PD1) e permite enviar as RPM das rodas.</p>
+          <div class="arch-card"><h4>Módulo Bluetooth HC-05</h4><!-- [ALTERAÇÃO 13] Descrição do HC-05 -->
+            <p>Módulo de comunicação Bluetooth que permite a interação com o AGV, contendo os modos:</p>
+            <ul class="intro-list">
+              <li>Direção manual;</li>
+              <li><em>Stop and Go</em> da direção do AGV;</li>
+              <li>Modificação das constantes do PID.</li>
+            </ul>
             <!-- [ALTERAÇÃO 7] Imagem -->
-            <img class="comp-img" src="bluetooth.jpg" alt="Módulo Bluetooth" onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=bluetooth.jpg';" /></div>
+            <img class="comp-img" src="bluetooth.jpg" alt="Módulo Bluetooth HC-05" /></div>
         </div>
         <h3>Sensores</h3>
         <div class="arch-grid">
@@ -950,7 +954,7 @@
           <figure><svg viewBox="35 410 258 98" role="img" aria-label="Esquemático: Sonar"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Sonar.</strong> Conector J2 do HC-SR04.</figcaption></figure>
           <figure><svg viewBox="321 347 258 122" role="img" aria-label="Esquemático: Encoders"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong><em>Encoders</em>.</strong> Conectores J5 e J6.</figcaption></figure>
           <figure><svg viewBox="35 527 258 102" role="img" aria-label="Esquemático: Ponte H"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Ponte H.</strong> Conector J3 com os sinais PWM e IN1 a IN4.</figcaption></figure>
-          <figure><svg viewBox="35 323 258 78" role="img" aria-label="Esquemático: Bluetooth"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Bluetooth.</strong> Conector J1 e condensadores de filtragem.</figcaption></figure>
+          <figure><svg viewBox="35 323 258 78" role="img" aria-label="Esquemático: Bluetooth"><image href="AGV_esquemático.jpg" width="1060" height="728"/></svg><figcaption><strong>Bluetooth.</strong> Conector J1 do HC-05 e condensadores de filtragem.</figcaption></figure>
         </div>
         <h3>Consumo e potência (estimativa)</h3>
         <p>Valores calculados a partir dos <em>datasheets</em>, com os motores sem carga. Não são medições.</p>
@@ -962,22 +966,24 @@
             <tr><td>+5&nbsp;V</td><td>HC-SR04</td><td>15&nbsp;mA</td></tr>
             <tr><td>+5&nbsp;V</td><td>2 <em>encoders</em> (20&nbsp;mA cada, valor assumido)</td><td>40&nbsp;mA</td></tr>
             <tr><td>+5&nbsp;V</td><td>LED de estado (assumindo 2&nbsp;V no LED)</td><td>14&nbsp;mA</td></tr>
-            <tr><td>Bateria</td><td>Entrada do LM7805 (ramo de +5&nbsp;V e 8&nbsp;mA do regulador)</td><td>137&nbsp;mA</td></tr>
+            <!-- [ALTERAÇÃO 12] HC-05 -->
+            <tr><td>+5&nbsp;V</td><td>HC-05 (máximo de emparelhamento, assumido em uso)</td><td>40&nbsp;mA</td></tr>
+            <tr><td>Bateria</td><td>Entrada do LM7805 (ramo de +5&nbsp;V e 8&nbsp;mA do regulador)</td><td>177&nbsp;mA</td></tr>
             <tr><td>Bateria</td><td>2 motores</td><td>310–320&nbsp;mA</td></tr>
             <tr><td>Bateria</td><td>L298N, potência</td><td>22–70&nbsp;mA</td></tr>
             <tr><td>Bateria</td><td>L298N, lógica (regulador do módulo)</td><td>36&nbsp;mA</td></tr>
-            <tr><td><strong>Total</strong></td><td><strong>Sem o módulo Bluetooth</strong></td><td><strong>0,51–0,56&nbsp;A (3,7–4,2&nbsp;W)</strong></td></tr>
+            <tr><td><strong>Total</strong></td><td><strong>Com o módulo Bluetooth</strong></td><td><strong>0,55–0,60&nbsp;A (4,0–4,5&nbsp;W)</strong></td></tr>
           </tbody>
         </table></div>
         <p>
-          Com os dois motores bloqueados, a referência a 6&nbsp;V aponta para cerca de 3,2&nbsp;A. O LM7805 dissipa
-          aproximadamente 0,37&nbsp;W. O <em>datasheet</em> indica 7,5&nbsp;V de entrada mínima para garantir a regulação,
+          Com os dois motores bloqueados, a referência a 6&nbsp;V aponta para cerca de 3,3&nbsp;A. O LM7805 dissipa
+          aproximadamente 0,46&nbsp;W. O <em>datasheet</em> indica 7,5&nbsp;V de entrada mínima para garantir a regulação,
           acima dos 7,4&nbsp;V nominais da bateria, o que constitui uma limitação do projeto.
         </p>
         <!-- [ALTERAÇÃO 9] Autonomia e proteção -->
         <p>
-          Com a bateria de 3000&nbsp;mAh e o consumo estimado de 0,51 a 0,56&nbsp;A, a autonomia teórica é de cerca de
-          5,4 a 5,9&nbsp;horas. A autonomia real será inferior, porque os motores em carga consomem mais e a tensão desce
+          Com a bateria de 3000&nbsp;mAh e o consumo estimado de 0,55 a 0,60&nbsp;A, a autonomia teórica é de cerca de
+          5,0 a 5,5&nbsp;horas. A autonomia real será inferior, porque os motores em carga consomem mais e a tensão desce
           abaixo do necessário para o LM7805 antes de a bateria se esgotar.
         </p>
         <p>
@@ -986,54 +992,15 @@
         </p>
         <!-- [ALTERAÇÃO 6] FIM: HARDWARE -->
 
-        <h3>PCB e montagem física</h3>
-        <div class="gallery-grid">
-
-          <!-- 1. Estrutura Base do AGV -->
-          <div class="photo-card">
-            <div class="photo-slot">
-              <img src="AGV_estrutura.jpg" alt="Estrutura mecânica do AGV sem fios nem breadboard"
-                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=AGV_estrutura.jpg';" />
-              <div class="photo-badge">01 · Estrutura Base</div>
-            </div>
-            <div class="photo-info">
-              <h3>Estrutura do AGV</h3>
-              <p>Chassi nu com motores DC, rodas e fixações mecânicas, antes da montagem do circuito elétrico.</p>
-            </div>
-          </div>
-
-          <!-- 2. Placa de Sensores Infravermelhos -->
-          <div class="photo-card">
-            <div class="photo-slot">
-              <img src="Sensores_placa.jpg" alt="Placa de sensores infravermelhos CNY70"
-                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=Sensores_placa.jpg';" />
-              <div class="photo-badge">02 · Placa de Sensores</div>
-            </div>
-            <div class="photo-info">
-              <h3>Placa de Sensores Infravermelhos</h3>
-              <p>Barra frontal desenvolvida à medida com os 3 sensores CNY70 e respetivas resistências para leitura analógica via ADC.</p>
-            </div>
-          </div>
-
-          <!-- 3. AGV de Testes em Breadboard -->
-          <div class="photo-card">
-            <div class="photo-slot">
-              <img src="AGV_breadboard.jpg" alt="AGV de testes montado com breadboard"
-                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_breadboard.jpg';" />
-              <div class="photo-badge">03 · Protótipo em Breadboard</div>
-            </div>
-            <div class="photo-info">
-              <h3>AGV de Testes em Breadboard</h3>
-              <p>Versão preliminar para testes de bancada e validação dos circuitos e código C antes da passagem para a PCB definitiva.</p>
-            </div>
-          </div>
-
-          <!-- 4. Esquema Elétrico -->
+        <!-- [ALTERAÇÃO 14] Secção renomeada, só com PCB e esquemático -->
+        <h3>PCB e Esquemático</h3>
+        <div class="gallery-grid gallery-duas">
+          <!-- 1. Esquema Elétrico -->
           <div class="photo-card">
             <div class="photo-slot">
               <img src="AGV_esquemático.jpg" alt="Esquemático elétrico do AGV no KiCad"
                 onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/22d3ee?text=AGV_esquemático.jpg';" />
-              <div class="photo-badge">04 · Esquemático</div>
+              <div class="photo-badge">01 · Esquemático</div>
             </div>
             <div class="photo-info">
               <h3>Esquemático Elétrico</h3>
@@ -1041,58 +1008,18 @@
             </div>
           </div>
 
-          <!-- 5. PCB no KiCad -->
+          <!-- 2. PCB no KiCad -->
           <div class="photo-card">
             <div class="photo-slot">
               <img src="AGV_PCB.jpg" alt="Layout da PCB no KiCad"
                 onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_PCB.jpg';" />
-              <div class="photo-badge">05 · PCB KiCad</div>
+              <div class="photo-badge">02 · PCB KiCad</div>
             </div>
             <div class="photo-info">
               <h3>Layout da PCB no KiCad</h3>
               <p>Desenho de face simples com trilhas de alimentação reforçadas, separação de sinais e espaçamento adequado à corrosão.</p>
             </div>
           </div>
-
-          <!-- 6. Placa PCB Pistas de Cobre -->
-          <div class="photo-card">
-            <div class="photo-slot">
-              <img src="pcb_cobre.jpg" alt="PCB Face Simples em Cobre"
-                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=pcb_cobre.jpg';" />
-              <div class="photo-badge">06 · Pistas de Cobre</div>
-            </div>
-            <div class="photo-info">
-              <h3>Placa PCB (Lado do Cobre)</h3>
-              <p>Placa fabricada e limpa após corrosão, com trilhas contínuas e ilhas definidas para os componentes Through-Hole.</p>
-            </div>
-          </div>
-
-          <!-- 7. PCB Soldada -->
-          <div class="photo-card">
-            <div class="photo-slot">
-              <img src="pcb_soldada.jpg" alt="PCB com componentes soldados"
-                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=pcb_soldada.jpg';" />
-              <div class="photo-badge">07 · PCB Soldada</div>
-            </div>
-            <div class="photo-info">
-              <h3>PCB Soldada</h3>
-              <p>Suporte DIP-28, cristal de 12&nbsp;MHz com condensadores de carga, botões táteis, regulador de tensão e LED de estado em PB1.</p>
-            </div>
-          </div>
-
-          <!-- 8. Montagem Final do AGV -->
-          <div class="photo-card">
-            <div class="photo-slot">
-              <img src="AGV_pista.jpg" alt="Integração da PCB no chassis final do AGV"
-                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_pista.jpg';" />
-              <div class="photo-badge">08 · Montagem Final</div>
-            </div>
-            <div class="photo-info">
-              <h3>Tudo Montado no Carro</h3>
-              <p>Placa fixada no chassis superior com o ATmega328P @ 12&nbsp;MHz, alimentação por borne e chicotes ligados aos periféricos.</p>
-            </div>
-          </div>
-
         </div>
       </div>
     </section>
@@ -2129,6 +2056,102 @@ void usart_print(const char *str){
         <a class="back-top" href="#inicio">Início &uarr;</a>
       </div>
       <div class="section-body">
+        <!-- [ALTERAÇÃO 14] Vídeo movido do início do site -->
+    <!-- VÍDEO -->
+    <div class="video-banner">
+      <div class="video-placeholder">
+        <div class="play-icon">&#9654;</div>
+        <p><strong>Vídeo de Demonstração do AGV</strong></p>
+        <p style="font-size:0.85rem; margin-top:0.35rem; color:#94a3b8;">
+          Quando o vídeo estiver pronto, grava-o nesta mesma pasta como <code>video01.mp4</code> e substitui este placeholder.
+        </p>
+        <!-- <video controls src="video01.mp4"></video> -->
+      </div>
+    </div>
+
+        <!-- [ALTERAÇÃO 14] Fotografias movidas da secção Hardware -->
+        <h3>Fotos do Desenvolvimento do Projeto</h3>
+        <div class="gallery-grid">
+          <!-- 3. Estrutura Base do AGV -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_estrutura.jpg" alt="Estrutura mecânica do AGV sem fios nem breadboard"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=AGV_estrutura.jpg';" />
+              <div class="photo-badge">03 · Estrutura Base</div>
+            </div>
+            <div class="photo-info">
+              <h3>Estrutura do AGV</h3>
+              <p>Chassi nu com motores DC, rodas e fixações mecânicas, antes da montagem do circuito elétrico.</p>
+            </div>
+          </div>
+
+          <!-- 4. Placa de Sensores Infravermelhos -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="Sensores_placa.jpg" alt="Placa de sensores infravermelhos CNY70"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/94a3b8?text=Sensores_placa.jpg';" />
+              <div class="photo-badge">04 · Placa de Sensores</div>
+            </div>
+            <div class="photo-info">
+              <h3>Placa de Sensores Infravermelhos</h3>
+              <p>Barra frontal desenvolvida à medida com os 3 sensores CNY70 e respetivas resistências para leitura analógica via ADC.</p>
+            </div>
+          </div>
+
+          <!-- 5. AGV de Testes em Breadboard -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_breadboard.jpg" alt="AGV de testes montado com breadboard"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_breadboard.jpg';" />
+              <div class="photo-badge">05 · Protótipo em Breadboard</div>
+            </div>
+            <div class="photo-info">
+              <h3>AGV de Testes em Breadboard</h3>
+              <p>Versão preliminar para testes de bancada e validação dos circuitos e código C antes da passagem para a PCB definitiva.</p>
+            </div>
+          </div>
+
+          <!-- 6. Placa PCB Pistas de Cobre -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="pcb_cobre.jpg" alt="PCB Face Simples em Cobre"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=pcb_cobre.jpg';" />
+              <div class="photo-badge">06 · Pistas de Cobre</div>
+            </div>
+            <div class="photo-info">
+              <h3>Placa PCB (Lado do Cobre)</h3>
+              <p>Placa fabricada e limpa após corrosão, com trilhas contínuas e ilhas definidas para os componentes Through-Hole.</p>
+            </div>
+          </div>
+
+          <!-- 7. PCB Soldada -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="pcb_soldada.jpg" alt="PCB com componentes soldados"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=pcb_soldada.jpg';" />
+              <div class="photo-badge">07 · PCB Soldada</div>
+            </div>
+            <div class="photo-info">
+              <h3>PCB Soldada</h3>
+              <p>Suporte DIP-28, cristal de 12&nbsp;MHz com condensadores de carga, botões táteis, regulador de tensão e LED de estado em PB1.</p>
+            </div>
+          </div>
+
+          <!-- 8. Montagem Final do AGV -->
+          <div class="photo-card">
+            <div class="photo-slot">
+              <img src="AGV_pista.jpg" alt="Integração da PCB no chassis final do AGV"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x600/0f172a/10b981?text=AGV_pista.jpg';" />
+              <div class="photo-badge">08 · Montagem Final</div>
+            </div>
+            <div class="photo-info">
+              <h3>Tudo Montado no Carro</h3>
+              <p>Placa fixada no chassis superior com o ATmega328P @ 12&nbsp;MHz, alimentação por borne e chicotes ligados aos periféricos.</p>
+            </div>
+          </div>
+        </div>
+
+        <h3>Parâmetros e valores de referência</h3>
         <p>
           Na tabela seguinte apresentam-se os valores de referência obtidos nos primeiros ensaios de bancada e pista.
         </p>
@@ -2246,6 +2269,8 @@ void usart_print(const char *str){
           <li><span class="num">[5]</span> L. Virgo, AutoStore — <a href="https://www.autostoresystem.com/insights/what-is-an-automated-guided-vehicle-agv" target="_blank" rel="noopener"><em>What is an Automated Guided Vehicle (AGV)?</em></a>, 2026.</li>
           <li><span class="num">[6]</span> Automation.com — <a href="https://www.automation.com/article/roboteq-releases-mgs1600c-sensor-for-guiding-agvs" target="_blank" rel="noopener"><em>Roboteq releases MGS1600C sensor for guiding AGVs</em></a>.</li>
           <li><span class="num">[7]</span> S. Silva, A. Shupa — <a href="http://ave.dee.isep.ipp.pt/~lbf/LABSI/Proj%202019_2020/25%20AGV%20com%20PID/index.html" target="_blank" rel="noopener"><em>AGV - Seguidor de Linha com controlo PID</em></a>, LABSI, ISEP, 2019.</li>
+          <!-- [ALTERAÇÃO 12] HC-05 -->
+          <li><span class="num">[8]</span> SHENZHEN SHSD Technology Co., Ltd — <em>HC-05 Data Sheet: Bluetooth to Serial Port Module</em>.</li>
         </ul>
       </div>
     </section>
