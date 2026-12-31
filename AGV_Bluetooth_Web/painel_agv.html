@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <title>Painel AGV - Bluetooth (Web Serial)</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #121212;
+      color: #f0f0f0;
+      max-width: 650px;
+      margin: 20px auto;
+      padding: 15px;
+    }
+    .card {
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      border: 1px solid #333;
+    }
+    button {
+      padding: 10px 15px;
+      margin: 4px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      color: white;
+      background: #2563eb;
+    }
+    button.verde { background: #16a34a; }
+    button.vermelho { background: #dc2626; }
+    button.cinza { background: #4b5563; }
+    input[type="number"] {
+      width: 90px;
+      padding: 6px;
+      border-radius: 4px;
+      border: 1px solid #555;
+      background: #121212;
+      color: #fff;
+    }
+    .linha {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    #log {
+      background: #000;
+      color: #00ff66;
+      font-family: monospace;
+      height: 150px;
+      overflow-y: auto;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Controlo AGV - HC-05</h2>
+
+  <div class="card">
+    <button id="btnConectar" onclick="conectar()">Ligar ao HC-05 (COM)</button>
+    <span id="status" style="margin-left: 10px; color: #f87171;">Desligado</span>
+  </div>
+
+  <div class="card">
+    <h3>Estado & Direção</h3>
+    <button class="verde" onclick="enviar('S')">LIGAR (S)</button>
+    <button class="vermelho" onclick="enviar('P')">PARAR (P)</button>
+    <button class="cinza" onclick="enviar('A')">AUTO PID (A)</button>
+    <hr style="border-color:#333; margin:12px 0;">
+    <button onclick="enviar('F')">↑ Frente</button>
+    <button onclick="enviar('E')">← Esq</button>
+    <button onclick="enviar('D')">→ Dir</button>
+    <button onclick="enviar('T')">↓ Trás</button>
+  </div>
+
+  <div class="card">
+    <h3>Velocidade & Constantes PID (x1000)</h3>
+    <div class="linha">
+      <label>VEL_BASE (0..100):</label>
+      <div>
+        <input type="number" id="inVel" value="25">
+        <button onclick="enviar('V' + document.getElementById('inVel').value)">Enviar</button>
+      </div>
+    </div>
+    <div class="linha">
+      <label>KP (x1000):</label>
+      <div>
+        <input type="number" id="inKp" value="6000">
+        <button onclick="enviar('KP' + document.getElementById('inKp').value)">Enviar</button>
+      </div>
+    </div>
+    <div class="linha">
+      <label>KI (x1000):</label>
+      <div>
+        <input type="number" id="inKi" value="0">
+        <button onclick="enviar('KI' + document.getElementById('inKi').value)">Enviar</button>
+      </div>
+    </div>
+    <div class="linha">
+      <label>KD (x1000):</label>
+      <div>
+        <input type="number" id="inKd" value="4000">
+        <button onclick="enviar('KD' + document.getElementById('inKd').value)">Enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Telemetria (USART)</h3>
+    <div id="log"></div>
+    <button class="cinza" style="margin-top:8px;" onclick="document.getElementById('log').textContent=''">Limpar Log</button>
+  </div>
+
+  <script>
+    let port;
+    let writer;
+    const textEncoder = new TextEncoder();
+
+    async function conectar() {
+      if (!("serial" in navigator)) {
+        alert("Usa o Google Chrome ou Microsoft Edge para suportar Web Serial!");
+        return;
+      }
+      try {
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 }); // mesmo baud rate do HC-05
+        writer = port.writable.getWriter();
+
+        document.getElementById("status").textContent = "Ligado";
+        document.getElementById("status").style.color = "#4ade80";
+
+        lerDados();
+      } catch (err) {
+        console.error(err);
+        alert("Erro ao ligar: " + err);
+      }
+    }
+
+    async function enviar(cmd) {
+      if (!writer) {
+        alert("Liga primeiro ao HC-05!");
+        return;
+      }
+      const dados = textEncoder.encode(cmd + "\n");
+      await writer.write(dados);
+      adicionarLog(">> " + cmd);
+    }
+
+    async function lerDados() {
+      const textDecoder = new TextDecoderStream();
+      port.readable.pipeTo(textDecoder.writable);
+      const reader = textDecoder.readable.getReader();
+
+      while (true) {
+        try {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) adicionarLog(value);
+        } catch (err) {
+          console.error(err);
+          break;
+        }
+      }
+    }
+
+    function adicionarLog(txt) {
+      const log = document.getElementById("log");
+      log.textContent += txt + (txt.endsWith("\n") ? "" : "\n");
+      log.scrollTop = log.scrollHeight;
+    }
+  </script>
+</body>
+</html>
