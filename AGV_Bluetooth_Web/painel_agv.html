@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8">
-  <title>Painel AGV - Bluetooth (Web Serial)</title>
+  <title>Painel AGV - Bluetooth (WebSocket)</title>
   <style>
     body {
       font-family: system-ui, sans-serif;
@@ -104,9 +104,9 @@
   <div class="card">
     <h3>Estado &amp; Direção</h3>
     <div>
-      <button class="verde" onclick="enviar('S')">LIGAR (S)</button>
-      <button class="vermelho" onclick="enviar('P')">PARAR (P)</button>
-      <button class="cinza" onclick="enviar('A')">AUTO PID (A)</button>
+      <button class="verde" data-cmd="S" onclick="enviar('S')">LIGAR (S)</button>
+      <button class="vermelho" data-cmd="P" onclick="enviar('P')">PARAR (P)</button>
+      <button class="cinza" data-cmd="A" onclick="enviar('A')">AUTO PID (A)</button>
     </div>
     <hr style="border-color:#333; margin:12px 0;">
 
@@ -116,7 +116,7 @@
       <button class="tras"   data-cmd="T">↓ Trás</button>
       <button class="dir"    data-cmd="D">→ Dir</button>
     </div>
-    <div class="dica">Mantém o botão premido (ou usa as setas / WASD). Ao largar, envia <strong>P</strong>.</div>
+    <div class="dica">Mantém o botão premido (ou usa as setas / WASD). Ao largar, envia <strong>P</strong>.<br>Teclas rápidas: <strong>L</strong> = Ligar (S) | <strong>P</strong> = Parar (P).</div>
   </div>
 
   <div class="card">
@@ -158,43 +158,44 @@
   </div>
 
   <script>
-    let port;
-    let writer;
-    const textEncoder = new TextEncoder();
+    let ws;
     let cmdAtivo = null; // guarda a direção atual para evitar envios repetidos
 
-    async function conectar() {
-      if (!("serial" in navigator)) {
-        alert("Usa o Google Chrome ou Microsoft Edge para suportar Web Serial!");
-        return;
-      }
-      try {
-        port = await navigator.serial.requestPort();
-        await port.open({ baudRate: 9600 });
-        writer = port.writable.getWriter();
+    function conectar() {
+      const host = window.location.hostname || "localhost";
+      ws = new WebSocket(`ws://${host}:8765`);
 
-        document.getElementById("status").textContent = "Ligado";
+      ws.onopen = () => {
+        document.getElementById("status").textContent = "Ligado (via PC)";
         document.getElementById("status").style.color = "#4ade80";
+      };
 
-        lerDados();
-      } catch (err) {
+      ws.onmessage = (event) => {
+        adicionarLog(event.data);
+      };
+
+      ws.onclose = () => {
+        document.getElementById("status").textContent = "Desligado";
+        document.getElementById("status").style.color = "#f87171";
+      };
+
+      ws.onerror = (err) => {
         console.error(err);
-        alert("Erro ao ligar: " + err);
-      }
+        alert("Erro na ligação WebSocket ao PC.");
+      };
     }
 
-    async function enviar(cmd) {
-      if (!writer) {
-        alert("Liga primeiro ao HC-05!");
+    function enviar(cmd) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        alert("Liga primeiro ao PC!");
         return;
       }
-      const dados = textEncoder.encode(cmd + "\n");
-      await writer.write(dados);
+      ws.send(cmd);
       adicionarLog(">> " + cmd + "\n");
     }
 
     function iniciarMovimento(cmd, btn) {
-      if (!writer || cmdAtivo === cmd) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN || cmdAtivo === cmd) return;
       cmdAtivo = cmd;
       if (btn) btn.classList.add("ativo");
       enviar(cmd);
@@ -226,49 +227,48 @@
     // Segurança extra: se a janela perder foco, para o AGV
     window.addEventListener("blur", () => pararMovimento());
 
-    // Suporte opcional a teclado (Setas ou WASD)
-    const mapaTeclas = {
+    // Direção (press-and-hold: ao largar envia 'P')
+    const mapaDirecao = {
       "ArrowUp": "F",    "w": "F", "W": "F",
       "ArrowDown": "T",  "s": "T", "S": "T",
       "ArrowLeft": "E",  "a": "E", "A": "E",
       "ArrowRight": "D", "d": "D", "D": "D"
     };
 
+    // Estado (clique único: não envia 'P' ao largar)
+    const mapaEstado = {
+      "l": "S", "L": "S",
+      "p": "P", "P": "P"
+    };
+
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT" || e.repeat) return;
-      const cmd = mapaTeclas[e.key];
-      if (cmd) {
+
+      // Comandos de estado (S, P)
+      const cmdEstado = mapaEstado[e.key];
+      if (cmdEstado) {
         e.preventDefault();
-        const btn = document.querySelector(`.dpad button[data-cmd="${cmd}"]`);
-        iniciarMovimento(cmd, btn);
+        enviar(cmdEstado);
+        return;
+      }
+
+      // Comandos de direção (F, T, E, D)
+      const cmdDir = mapaDirecao[e.key];
+      if (cmdDir) {
+        e.preventDefault();
+        const btn = document.querySelector(`.dpad button[data-cmd="${cmdDir}"]`);
+        iniciarMovimento(cmdDir, btn);
       }
     });
 
     window.addEventListener("keyup", (e) => {
       if (e.target.tagName === "INPUT") return;
-      const cmd = mapaTeclas[e.key];
-      if (cmd && cmdAtivo === cmd) {
-        const btn = document.querySelector(`.dpad button[data-cmd="${cmd}"]`);
+      const cmdDir = mapaDirecao[e.key];
+      if (cmdDir && cmdAtivo === cmdDir) {
+        const btn = document.querySelector(`.dpad button[data-cmd="${cmdDir}"]`);
         pararMovimento(btn);
       }
     });
-
-    async function lerDados() {
-      const textDecoder = new TextDecoderStream();
-      port.readable.pipeTo(textDecoder.writable);
-      const reader = textDecoder.readable.getReader();
-
-      while (true) {
-        try {
-          const { value, done } = await reader.read();
-          if (done) break;
-          if (value) adicionarLog(value);
-        } catch (err) {
-          console.error(err);
-          break;
-        }
-      }
-    }
 
     function adicionarLog(txt) {
       const log = document.getElementById("log");
