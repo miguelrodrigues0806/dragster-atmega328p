@@ -19,7 +19,9 @@ void motores_init(void) {
 	// Configurar Timer0 em Fast PWM
 	TCCR0A = (1 << COM0A1) | (1 << COM0B1) | (1 << WGM01)  | (1 << WGM00);
 	// Prescaler = 8
-	TCCR0B = (1 << CS01); //F_PWM = 5,86 kHz
+	// TCCR0B = (1 << CS01); //F_PWM = 5,86 kHz
+	// Prescaler de 64
+	TCCR0B = (1 << CS01) | (1 << CS00); //F_PWM = 732,42Hz
 }
 
 void motores_set_entradas(uint8_t in1,
