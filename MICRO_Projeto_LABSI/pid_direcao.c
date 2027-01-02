@@ -18,6 +18,7 @@
 // PWM mínimo para vencer o atrito estático de cada motor (valores calibrados)
 #define PWM_MIN_ESQ        80
 #define PWM_MIN_DIR        73
+int16_t pid_vel_base = 25;
 
 // Velocidade em reta (PWM acima do mínimo)
 #define VEL_BASE_ESQ       25
@@ -29,6 +30,10 @@
 #define KP                 2750L    // 4,00 : reage ao desvio atual
 #define KI                 10L      // 0,02 : corrige desvios persistentes (ex: atrito não linear)
 #define KD                 2500L    // 7,00 : trava oscilações / reage à rapidez do erro
+
+int32_t pid_kp = KP;
+int32_t pid_ki = KI;
+int32_t pid_kd = KD;
 
 #define INTEGRAL_MAX       150L     // limite do erro acumulado (anti-windup)
 
@@ -193,7 +198,8 @@ void PID_Direcao_Update(void)
 		erro_anterior	= erro;
 		integral		= 0;
 		correcao_atual	= 0;
-		Definir(VEL_BUSCA_ESQ,-VEL_BUSCA_DIR);
+		//Definir(VEL_BUSCA_ESQ,-VEL_BUSCA_DIR);
+		Definir(VEL_BUSCA_ESQ,0);
 		return;
 	}
 	
@@ -202,7 +208,8 @@ void PID_Direcao_Update(void)
 		erro_anterior	= erro;
 		integral		= 0;
 		correcao_atual	= 0;
-		Definir(-VEL_BUSCA_ESQ,VEL_BUSCA_DIR);
+		//Definir(-VEL_BUSCA_ESQ,VEL_BUSCA_DIR);
+		Definir(0,VEL_BUSCA_DIR);
 		return;
 	}
 	

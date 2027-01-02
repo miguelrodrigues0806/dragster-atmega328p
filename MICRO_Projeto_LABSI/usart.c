@@ -3,12 +3,15 @@
 #include "pinout.h"
 #include "usart.h"
 
-#define UBRR_value ((F_CPU/(16UL *9600UL))-1)
-volatile char rx_byte = 0;
+#define CMD_BUF_SIZE 24
 
-#define TX_TAM 128   // potência de 2
-static volatile char tx_buf[TX_TAM];
-static volatile uint8_t tx_in = 0, tx_out = 0;
+static volatile char rx_buf[CMD_BUF_SIZE];
+static volatile uint8_t rx_idx = 0;
+static volatile uint8_t cmd_pronto = 0;
+
+#define UBRR_value ((F_CPU/(16UL *9600UL))-1)
+//define UBRR_value ((F_CPU/(16UL * 57600UL))-1)
+volatile char rx_byte = 0;
 
 void usart_inic(void){
 	UBRR0H =(uint8_t)(UBRR_value >> 8);
@@ -20,26 +23,45 @@ void usart_inic(void){
 }
 
 ISR(USART_RX_vect){
-	rx_byte = UDR0;
-}
-
-// Coloca o byte na fila; só espera se a fila estiver cheia.
-// Requer interrupções ativas (sei).
-void usart_transmit(char dado){
-	uint8_t seguinte = (tx_in + 1) & (TX_TAM - 1);
-	while(seguinte == tx_out);
-	tx_buf[tx_in] = dado;
-	tx_in = seguinte;
-	UCSR0B |= (1<<UDRIE0);
-}
-
-ISR(USART_UDRE_vect){
-	if(tx_in == tx_out){
-		UCSR0B &= ~(1<<UDRIE0);   // fila vazia
-		return;
+	char c = UDR0;
+	
+	if(cmd_pronto) return; //ignora até o main ler o comando anterior
+	
+	if(c == '\n' || c== '\r')
+	{
+		if(rx_idx >0)
+		{
+			rx_buf[rx_idx] = '\0';
+			cmd_pronto = 1;
+			rx_idx = 0;
+		}
 	}
-	UDR0 = tx_buf[tx_out];
-	tx_out = (tx_out + 1) & (TX_TAM - 1);
+	else if (rx_idx <(CMD_BUF_SIZE -1))
+	{
+		rx_buf[rx_idx++] = c;
+	}
+}
+
+uint8_t usart_ler_comando(char *dest, uint8_t max_len)
+{
+	if(!cmd_pronto) return 0;
+	
+	uint8_t i = 0;
+	while(i<(max_len -1) && rx_buf[i] != '\0')
+	{
+		dest[i] = rx_buf[i];
+		i++;
+	}
+	dest[i] = '\0';
+	cmd_pronto = 0;
+	return 1;
+}
+
+void usart_transmit(char dado){
+	while(!(UCSR0A&(1<<UDRE0)));
+	UDR0=dado;
+	
+	
 }
 
 void usart_print(const char *str){

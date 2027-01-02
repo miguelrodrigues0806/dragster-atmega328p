@@ -4,6 +4,11 @@
 
 #include <stdint.h>
 
+extern int32_t pid_kp;
+extern int32_t pid_ki;
+extern int32_t pid_kd;
+extern int16_t pid_vel_base;
+
 // Inicialização do PID de direção
 void PID_Direcao_Init(void);
 
