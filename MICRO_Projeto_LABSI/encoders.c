@@ -72,7 +72,7 @@ void encoders_calcula_rpm(void)
 	}
 
 	// RPM = (pulsos * 60) / (PPR * T)
-	// PPR = 40 pulsos/volta, T = 100 ms = 0,10 s  =>  60 / (40 * 0,1) = 10
+	// PPR = 40 pulsos/volta, T = 100 ms = 0,10 s  =>  60 / (40 * 0,1) = 15
 	rpm_left = pulsos_A * 15;
 	rpm_right = pulsos_B * 15;
 }
